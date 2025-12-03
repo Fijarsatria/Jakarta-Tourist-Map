@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin JTM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/tailwindcss@3.4.11/dist/tailwind.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-o9N1j7kGStb6gKa40pFniB13KusvbEt3lNfL4vElS94=" crossorigin=""></script>
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    .modal-overlay { background: rgba(0,0,0,0.6); }
+  </style>
+</head>
+<body class="min-h-screen bg-stone-950 text-stone-100 relative">
+  <div class="fixed inset-0 pointer-events-none opacity-40"
+       style="background: radial-gradient(circle at 20% 10%, rgba(239,68,68,0.35), transparent 55%), radial-gradient(circle at 80% 90%, rgba(59,130,246,0.35), transparent 55%);">
+  </div>
+  <div class="fixed inset-0 flex items-center justify-center bg-black/70 text-slate-100 text-center px-4 hidden" id="forbiddenScreen">
+    <div class="max-w-lg bg-stone-900/80 border border-white/10 rounded-2xl p-6 backdrop-blur">
+      <h1 class="text-2xl font-bold mb-2">Forbidden</h1>
+      <p id="forbiddenMessage" class="text-sm text-slate-300">Login admin dulu.</p>
+      <div class="mt-4 flex justify-center gap-2">
+        <a href="index.html" class="px-4 py-2 rounded-lg bg-white/10 border border-white/20 text-sm font-semibold hover:bg-white/20">Kembali ke Peta</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="appContent" class="hidden">
+    <header class="bg-gradient-to-r from-rose-700 via-purple-800 to-blue-800 text-white shadow-lg border-b border-white/10">
+      <div class="max-w-6xl mx-auto px-4 py-4 flex flex-wrap items-center gap-3 justify-between">
+        <div class="flex items-center gap-3">
+          <div class="p-2 rounded-xl bg-white/10 border border-white/10">
+            <span class="text-lg font-bold">Admin JTM</span>
+          </div>
+          <span id="adminName" class="text-sm opacity-80"></span>
+        </div>
+        <div class="flex items-center gap-2">
+          <a href="index.html" class="px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-sm font-semibold hover:bg-white/20">← Kembali ke Peta</a>
+          <button id="logoutBtn" class="px-3 py-2 rounded-lg bg-red-500 text-white text-sm font-semibold hover:bg-red-600">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 py-6">
+      <div class="rounded-2xl shadow-xl border border-white/10 bg-white/5 backdrop-blur-md p-4 md:p-6">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-lg font-semibold bg-clip-text text-transparent bg-gradient-to-r from-rose-400 to-indigo-300">Daftar Lokasi</h2>
+            <p class="text-sm text-slate-300">Kelola destinasi wisata Jakarta.</p>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="searchInput" type="text" placeholder="Cari nama atau kategori..." class="w-full sm:w-64 rounded-lg border border-white/20 bg-white/10 text-white placeholder-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400 focus:border-rose-400" />
+            <button id="addLocationBtn" class="px-4 py-2 rounded-lg bg-gradient-to-r from-rose-500 to-indigo-500 text-white text-sm font-semibold shadow hover:from-rose-600 hover:to-indigo-600">+ Tambah Lokasi</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm rounded-xl overflow-hidden">
+            <thead>
+              <tr class="text-left text-slate-200 border-b border-white/10">
+                <th class="py-2 pr-4">Nama</th>
+                <th class="py-2 pr-4">Kategori</th>
+                <th class="py-2 pr-4">Rating</th>
+                <th class="py-2 pr-4">Total Ulasan</th>
+                <th class="py-2 pr-4">Featured</th>
+                <th class="py-2 pr-4 text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="locationTableBody">
+              <tr><td colspan="6" class="py-4 text-center text-slate-300">Memuat data...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <div id="locationModal" class="fixed inset-0 hidden items-center justify-center modal-overlay z-50 px-4">
+    <div class="bg-slate-900 w-full max-w-5xl rounded-2xl shadow-2xl border border-white/10 overflow-hidden">
+      <div class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-gradient-to-r from-rose-600/30 via-slate-900 to-indigo-700/30">
+        <div>
+          <h3 id="modalTitle" class="text-lg font-semibold text-white">Tambah Lokasi</h3>
+          <p class="text-sm text-slate-300">Lengkapi data lokasi.</p>
+        </div>
+        <button id="closeModalBtn" class="text-slate-300 hover:text-white">✕</button>
+      </div>
+      <form id="locationForm" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto text-slate-100">
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="space-y-2">
+            <label class="text-sm font-semibold">Nama *</label>
+            <input id="locName" required class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400" />
+          </div>
+          <div class="space-y-2">
+            <label class="text-sm font-semibold">Kategori *</label>
+            <input id="locCategory" required class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400" />
+          </div>
+          <div class="space-y-2 md:col-span-2">
+            <label class="text-sm font-semibold">Alamat *</label>
+            <input id="locAddress" required class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400" />
+          </div>
+          <div class="space-y-2 md:col-span-2">
+            <label class="text-sm font-semibold">Deskripsi Singkat</label>
+            <input id="locShortDesc" class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400" placeholder="Opsional, kosongkan untuk auto" />
+          </div>
+          <div class="space-y-2 md:col-span-2">
+            <label class="text-sm font-semibold">Deskripsi Lengkap</label>
+            <textarea id="locDescription" rows="4" class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400"></textarea>
+          </div>
+          <div class="flex items-center gap-2">
+            <input id="locFeatured" type="checkbox" class="h-4 w-4">
+            <label for="locFeatured" class="text-sm font-semibold">Tandai Featured</label>
+          </div>
+          <div class="space-y-2">
+            <label class="text-sm font-semibold">Foto Utama (URL)</label>
+            <input id="locMainPhoto" class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400" placeholder="https://..." />
+          </div>
+          <div class="space-y-2 md:col-span-2">
+            <div class="flex items-center justify-between">
+              <label class="text-sm font-semibold">Foto Tambahan (URL)</label>
+              <button type="button" id="addPhotoInput" class="text-xs px-2 py-1 rounded bg-white/10 border border-white/10 hover:bg-white/20">+ Tambah URL</button>
+            </div>
+            <div id="photoInputs" class="space-y-2"></div>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div class="space-y-2">
+              <label class="text-sm font-semibold">Latitude *</label>
+              <input id="locLat" required class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400" placeholder="-6.2" />
+            </div>
+            <div class="space-y-2">
+              <label class="text-sm font-semibold">Longitude *</label>
+              <input id="locLng" required class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400" placeholder="106.8" />
+            </div>
+          </div>
+          <div class="space-y-2 md:col-span-2">
+             <label class="text-sm font-semibold">Pilih Koordinat di Peta</label>
+             <div id="mapPicker" class="h-64 rounded-xl overflow-hidden border border-white/10"></div>
+             <p class="text-xs text-slate-300">Klik pada peta untuk mengisi latitude dan longitude.</p>
+           </div>
+         </div>
+         <div class="flex items-center justify-end gap-2 border-t border-white/10 pt-4">
+          <button type="button" id="cancelModalBtn" class="px-4 py-2 rounded-lg border border-white/20 text-sm font-semibold hover:bg-white/5">Batal</button>
+          <button type="submit" id="submitBtn" class="px-4 py-2 rounded-lg bg-gradient-to-r from-rose-500 to-indigo-500 text-white text-sm font-semibold hover:from-rose-600 hover:to-indigo-600">Simpan</button>
+        </div>
+        <div id="formStatus" class="text-sm text-red-400"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-4 right-4 px-4 py-2 rounded-lg bg-slate-900 text-white text-sm shadow-lg hidden"></div>
+
+  <script>
+    const API_BASE = "http://localhost:4000";
+    const TOKEN_KEY = "jtm_token";
+    const USER_KEY = "jtm_user";
+    const ADMIN_LIST_URL = `${API_BASE}/api/admin/locations`;
+    const ADMIN_CREATE_URL = `${API_BASE}/api/admin/locations`;
+    const ADMIN_UPDATE_URL = (id) => `${API_BASE}/api/admin/locations/${id}`;
+    const ADMIN_DELETE_URL = (id) => `${API_BASE}/api/admin/locations/${id}`;
+    const ME_URL = `${API_BASE}/api/auth/me`;
+    const DEFAULT_COORDS = [-6.2, 106.816];
+
+    let ADMIN_DATA = [];
+    let currentMode = "create";
+    let currentEditingId = null;
+    let mapInstance = null;
+    let marker = null;
+
+    const appContent = document.getElementById("appContent");
+    const forbiddenScreen = document.getElementById("forbiddenScreen");
+    const forbiddenMessage = document.getElementById("forbiddenMessage");
+    const adminName = document.getElementById("adminName");
+    const tableBody = document.getElementById("locationTableBody");
+    const searchInput = document.getElementById("searchInput");
+    const addLocationBtn = document.getElementById("addLocationBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
+    const modal = document.getElementById("locationModal");
+    const modalTitle = document.getElementById("modalTitle");
+    const form = document.getElementById("locationForm");
+    const formStatus = document.getElementById("formStatus");
+    const submitBtn = document.getElementById("submitBtn");
+    const cancelBtn = document.getElementById("cancelModalBtn");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+    const photoInputs = document.getElementById("photoInputs");
+    const addPhotoInputBtn = document.getElementById("addPhotoInput");
+    const toastEl = document.getElementById("toast");
+
+    const inputName = document.getElementById("locName");
+    const inputCategory = document.getElementById("locCategory");
+    const inputAddress = document.getElementById("locAddress");
+    const inputShortDesc = document.getElementById("locShortDesc");
+    const inputDescription = document.getElementById("locDescription");
+    const inputFeatured = document.getElementById("locFeatured");
+    const inputMainPhoto = document.getElementById("locMainPhoto");
+    const inputLat = document.getElementById("locLat");
+    const inputLng = document.getElementById("locLng");
+
+    function getToken() {
+      return localStorage.getItem("jtm_token");
+    }
+    function getUser() {
+      try { return JSON.parse(localStorage.getItem("jtm_user") || "null"); }
+      catch { return null; }
+    }
+
+    function showToast(message, type = "info") {
+      if (!toastEl) return;
+      toastEl.textContent = message;
+      toastEl.classList.remove("hidden", "bg-red-600", "bg-green-600");
+      toastEl.classList.add(type === "error" ? "bg-red-600" : type === "success" ? "bg-green-600" : "bg-slate-900");
+      setTimeout(() => toastEl.classList.add("hidden"), 3000);
+    }
+
+    function showForbidden(msg) {
+      forbiddenMessage.textContent = msg || "Forbidden (Admin only)";
+      forbiddenScreen.classList.remove("hidden");
+      appContent.classList.add("hidden");
+    }
+
+    function fetchJSON(url, options = {}) {
+      const headers = {
+        "Content-Type": "application/json",
+        ...(options.headers || {}),
+      };
+      const token = getToken();
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const opts = { method: "GET", ...options, headers };
+      if (opts.body && typeof opts.body !== "string") {
+        opts.body = JSON.stringify(opts.body);
+      }
+      return fetch(url, opts).then(async (res) => {
+        const raw = await res.text();
+        let data = null;
+        try { data = raw ? JSON.parse(raw) : null; } catch (_) {}
+        if (!res.ok) {
+          const msg = data?.message || data?.error || raw || res.statusText || "Permintaan gagal";
+          throw new Error(msg);
+        }
+        return data ?? raw;
+      });
+    }
+
+    async function requireAdminOrRedirect() {
+      const token = getToken();
+      const user = getUser();
+      if (!token || !user || user.role !== "admin") {
+        document.body.innerHTML = `
+          <div class="min-h-screen flex items-center justify-center bg-stone-950 text-white">
+            <div class="text-center space-y-4">
+              <h1 class="text-3xl font-bold bg-gradient-to-r from-red-500 to-blue-500 text-transparent bg-clip-text">Forbidden</h1>
+              <p>Login admin dulu.</p>
+              <a href="./index.html" class="underline text-blue-300">Kembali ke Peta</a>
+            </div>
+          </div>`;
+        return false;
+      }
+      try {
+        const profile = await fetchJSON(ME_URL);
+        if (profile?.role !== "admin") {
+          showForbidden("Forbidden (Admin only)");
+          return false;
+        }
+        adminName.textContent = profile?.name ? `Masuk sebagai ${profile.name} (admin)` : "Admin";
+        forbiddenScreen.classList.add("hidden");
+        appContent.classList.remove("hidden");
+        return true;
+      } catch (_) {
+        showForbidden("Forbidden (Admin only)");
+        return false;
+      }
+    }
+
+    function renderTable() {
+      if (!Array.isArray(ADMIN_DATA) || !ADMIN_DATA.length) {
+        tableBody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-slate-300">Data kosong.</td></tr>`;
+        return;
+      }
+      const q = (searchInput.value || "").toLowerCase();
+      const filtered = ADMIN_DATA.filter((item) => {
+        const name = (item.name || "").toLowerCase();
+        const cat = (item.category || "").toLowerCase();
+        return !q || name.includes(q) || cat.includes(q);
+      });
+
+      if (!filtered.length) {
+        tableBody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-slate-300">Tidak ada hasil.</td></tr>`;
+        return;
+      }
+
+      tableBody.innerHTML = filtered.map((item) => {
+        const rating = item.avg_rating ?? item.rating ?? 0;
+        const totalReviews = item.total_reviews ?? item.review_count ?? 0;
+        return `
+          <tr class="border-b last:border-0 border-white/5 hover:bg-white/5 odd:bg-white/0 even:bg-white/5">
+            <td class="py-2 pr-4 font-semibold text-white">${item.name || "-"}</td>
+            <td class="py-2 pr-4 text-slate-200">${item.category || "-"}</td>
+            <td class="py-2 pr-4">${Number(rating).toFixed(2)}</td>
+            <td class="py-2 pr-4">${totalReviews}</td>
+            <td class="py-2 pr-4">
+              ${item.is_featured ? '<span class="px-2 py-1 text-xs rounded-full bg-emerald-500/20 text-emerald-200 border border-emerald-400/40">ON</span>' : '<span class="px-2 py-1 text-xs rounded-full bg-white/10 text-slate-200 border border-white/20">OFF</span>'}
+            </td>
+            <td class="py-2 pr-2 text-right">
+              <div class="flex justify-end gap-2">
+                <button data-edit="${item.id}" class="px-3 py-1.5 rounded-lg text-xs bg-white/10 border border-white/10 text-white hover:bg-white/20">Edit</button>
+                <button data-delete="${item.id}" class="px-3 py-1.5 rounded-lg text-xs bg-red-500/20 border border-red-400/40 text-red-100 hover:bg-red-500/30">Hapus</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join("");
+
+      tableBody.querySelectorAll("[data-edit]").forEach((btn) => {
+        btn.addEventListener("click", () => openModal("edit", btn.dataset.edit));
+      });
+      tableBody.querySelectorAll("[data-delete]").forEach((btn) => {
+        btn.addEventListener("click", () => deleteLocation(btn.dataset.delete));
+      });
+    }
+
+    async function loadAdminLocations(){
+      const token = getToken();
+      if (!token) throw new Error("Unauthorized");
+      const res = await fetch(ADMIN_LIST_URL, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) throw new Error(await res.text());
+      return await res.json();
+    }
+
+    async function loadAllLocations() {
+      tableBody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-slate-300">Memuat data...</td></tr>`;
+      try {
+        const rows = await loadAdminLocations();
+        ADMIN_DATA = Array.isArray(rows) ? rows : [];
+        renderTable();
+      } catch (err) {
+        tableBody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-red-400">Gagal memuat data.</td></tr>`;
+        showToast(err.message || "Gagal memuat data", "error");
+      }
+    }
+
+    function openModal(mode = "create", id = null) {
+      currentMode = mode;
+      currentEditingId = id;
+      formStatus.textContent = "";
+      modalTitle.textContent = mode === "edit" ? "Edit Lokasi" : "Tambah Lokasi";
+      form.reset();
+      inputFeatured.checked = false;
+      setPhotoInputs([]);
+      setLatLngInputs(DEFAULT_COORDS[0], DEFAULT_COORDS[1]);
+
+      if (mode === "edit" && id) {
+        fetchJSON(`${API_BASE}/api/locations/${id}`).then((detail) => {
+          inputName.value = detail.name || "";
+          inputCategory.value = detail.category || "";
+          inputAddress.value = detail.address || "";
+          inputShortDesc.value = detail.short_desc || "";
+          inputDescription.value = detail.description || "";
+          inputFeatured.checked = Boolean(detail.is_featured);
+          inputMainPhoto.value = detail.main_photo_url || "";
+          setLatLngInputs(detail.latitude ?? detail.lat ?? "", detail.longitude ?? detail.lng ?? "");
+          const photos = Array.isArray(detail.photos) ? detail.photos.map(p => p.photo_url).filter(Boolean) : [];
+          setPhotoInputs(photos);
+          openModalLayer();
+          invalidateMap();
+        }).catch((err) => {
+          showToast(err.message || "Gagal memuat detail", "error");
+        });
+      } else {
+        openModalLayer();
+        invalidateMap();
+      }
+    }
+
+    function openModalLayer() {
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      invalidateMap();
+    }
+
+    function closeModal() {
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function setPhotoInputs(urls = []) {
+      photoInputs.innerHTML = "";
+      if (!urls.length) urls = [""];
+      urls.forEach((url) => addPhotoInputRow(url));
+    }
+
+    function addPhotoInputRow(value = "") {
+      const row = document.createElement("div");
+      row.className = "flex items-center gap-2";
+      row.innerHTML = `
+        <input data-photo-url class="flex-1 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400" placeholder="https://..." value="${value || ""}">
+        <button type="button" class="px-2 py-1 text-xs rounded-lg bg-white/10 border border-white/10 hover:bg-white/20">Hapus</button>
+      `;
+      row.querySelector("button").addEventListener("click", () => {
+        row.remove();
+        if (!photoInputs.querySelector("[data-photo-url]")) {
+          addPhotoInputRow("");
+        }
+      });
+      photoInputs.appendChild(row);
+    }
+
+    function collectPhotoPayload() {
+      return Array.from(photoInputs.querySelectorAll("[data-photo-url]"))
+        .map((inp) => inp.value.trim())
+        .filter(Boolean);
+    }
+
+    function setLatLngInputs(lat, lng) {
+      inputLat.value = lat ?? "";
+      inputLng.value = lng ?? "";
+      if (mapInstance) {
+        const numLat = parseFloat(lat);
+        const numLng = parseFloat(lng);
+        if (Number.isFinite(numLat) && Number.isFinite(numLng)) {
+          mapInstance.setView([numLat, numLng], mapInstance.getZoom() || 12);
+          setMarker([numLat, numLng]);
+        }
+      }
+    }
+
+    function initMap() {
+      if (mapInstance) return;
+      mapInstance = L.map("mapPicker").setView(DEFAULT_COORDS, 12);
+      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+      }).addTo(mapInstance);
+      mapInstance.on("click", (e) => {
+        const { lat, lng } = e.latlng;
+        setMarker([lat, lng]);
+        inputLat.value = lat.toFixed(6);
+        inputLng.value = lng.toFixed(6);
+      });
+    }
+
+    function invalidateMap() {
+      setTimeout(() => {
+        initMap();
+        mapInstance?.invalidateSize();
+      }, 50);
+    }
+
+    function setMarker(latlng) {
+      if (!mapInstance) return;
+      if (!marker) {
+        marker = L.marker(latlng).addTo(mapInstance);
+      } else {
+        marker.setLatLng(latlng);
+      }
+    }
+
+    async function submitForm(event) {
+      event.preventDefault();
+      formStatus.textContent = "";
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Menyimpan...";
+
+      const name = inputName.value.trim();
+      const category = inputCategory.value.trim();
+      const address = inputAddress.value.trim();
+      const short_desc = inputShortDesc.value.trim();
+      const description = inputDescription.value.trim();
+      const main_photo_url = inputMainPhoto.value.trim();
+      const is_featured = inputFeatured.checked;
+      const latitude = parseFloat(inputLat.value);
+      const longitude = parseFloat(inputLng.value);
+
+      if (!name || !category || !address || !Number.isFinite(latitude) || !Number.isFinite(longitude)) {
+        formStatus.textContent = "Nama, kategori, alamat, latitude, dan longitude wajib diisi.";
+        showToast("Nama, kategori, alamat, latitude, dan longitude wajib diisi", "error");
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Simpan";
+        return;
+      }
+
+      const payload = {
+        name,
+        category,
+        address,
+        short_desc: short_desc || null,
+        description: description || null,
+        main_photo_url: main_photo_url || null,
+        latitude,
+        longitude,
+        is_featured: is_featured ? 1 : 0,
+        photos: collectPhotoPayload().map(url => ({ photo_url: url }))
+      };
+
+      const url = currentMode === "edit" ? ADMIN_UPDATE_URL(currentEditingId) : ADMIN_CREATE_URL;
+      const method = currentMode === "edit" ? "PUT" : "POST";
+
+      try {
+        const token = getToken();
+        const res = await fetch(url, {
+          method,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`
+          },
+          body: JSON.stringify(payload)
+        });
+        if (!res.ok) {
+          throw new Error(await res.text());
+        }
+        showToast(currentMode === "edit" ? "Lokasi diperbarui" : "Lokasi ditambahkan", "success");
+        closeModal();
+        await loadAllLocations();
+      } catch (err) {
+        formStatus.textContent = err.message || "Gagal menyimpan data.";
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Simpan";
+      }
+    }
+
+    async function deleteLocation(id) {
+      if (!id) return;
+      if (!confirm("Yakin hapus lokasi ini?")) return;
+      try {
+        const token = getToken();
+        const res = await fetch(ADMIN_DELETE_URL(id), {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!res.ok) throw new Error(await res.text());
+        showToast("Lokasi berhasil dihapus", "success");
+        await loadAllLocations();
+      } catch (err) {
+        showToast(err.message || "Gagal menghapus", "error");
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      window.location.href = "index.html";
+    }
+
+    // Event bindings
+    document.addEventListener("DOMContentLoaded", async () => {
+      if (!requireAdminOrRedirect()) return;
+      await loadAllLocations();
+      searchInput.addEventListener("input", renderTable);
+      addLocationBtn.addEventListener("click", () => openModal("create"));
+      logoutBtn.addEventListener("click", logout);
+      addPhotoInputBtn.addEventListener("click", () => addPhotoInputRow(""));
+      form.addEventListener("submit", submitForm);
+      cancelBtn.addEventListener("click", closeModal);
+      closeModalBtn.addEventListener("click", closeModal);
+    });
+  </script>
+</body>
+</html>

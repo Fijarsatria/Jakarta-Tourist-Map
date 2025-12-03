@@ -1,0 +1,1258 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JTM — Jakarta Tourist Map</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Poppins', 'sans-serif'],
+          },
+          animation: {
+            'marquee': 'marquee 60s linear infinite',
+            'blob': 'blob 7s infinite',
+          },
+          keyframes: {
+            marquee: {
+              '0%': { transform: 'translateX(0%)' },
+              '100%': { transform: 'translateX(-50%)' },
+            },
+            blob: {
+              '0%': { transform: 'translate(0px, 0px) scale(1)' },
+              '33%': { transform: 'translate(30px, -50px) scale(1.1)' },
+              '66%': { transform: 'translate(-20px, 20px) scale(0.9)' },
+              '100%': { transform: 'translate(0px, 0px) scale(1)' },
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Leaflet CSS & JS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Swiper CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+  <!-- Lottie Player -->
+  <script src="https://unpkg.com/@dotlottie/player-component@latest/dist/dotlottie-player.mjs" type="module"></script>
+  <script src="https://unpkg.com/@lottiefiles/lottie-player@latest/dist/lottie-player.js"></script>
+  <!-- MarkerCluster -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <!-- Leaflet Routing Machine (LRM) -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+  <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.min.js"></script>
+  <!-- NEW: Leaflet SnakeAnim for route animation -->
+  <script src="https://unpkg.com/leaflet.polyline.snakeanim/L.Polyline.SnakeAnim.js"></script>
+  
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Poppins:wght@600&display=swap"
+    rel="stylesheet">
+  
+  
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body
+  class="relative min-h-screen overflow-x-hidden bg-gradient-to-b from-stone-200 via-stone-100 to-stone-50 text-stone-800 dark:text-stone-100 dark:bg-gradient-to-b dark:from-stone-950 dark:via-slate-950 dark:to-stone-950">
+  <div class="pointer-events-none fixed inset-0 -z-10 block dark:hidden">
+    <div class="absolute inset-0 bg-gradient-to-b from-stone-200 via-stone-100 to-stone-50"></div>
+    <div class="absolute inset-0 blur-[140px] opacity-70"
+      style="background-image: radial-gradient(circle at 15% 20%, rgba(248,113,113,0.12), transparent 38%), radial-gradient(circle at 80% 18%, rgba(59,130,246,0.12), transparent 40%), radial-gradient(circle at 50% 82%, rgba(16,185,129,0.08), transparent 36%);">
+    </div>
+  </div>
+  <div class="pointer-events-none fixed inset-0 -z-10 hidden dark:block">
+    <div class="absolute inset-0 bg-gradient-to-b from-stone-950 via-slate-950 to-stone-950"></div>
+    <div class="absolute inset-0 blur-[120px] opacity-70"
+      style="background-image: radial-gradient(circle at 18% 22%, rgba(248,113,113,0.18), transparent 36%), radial-gradient(circle at 82% 18%, rgba(147,51,234,0.16), transparent 40%), radial-gradient(circle at 50% 78%, rgba(59,130,246,0.2), transparent 38%);">
+    </div>
+  </div>
+  <div id="app" class="relative">
+    <!-- Toast Container -->
+    <div id="toast-container" class="pointer-events-none"></div>
+
+    <!-- Auth Modal -->
+    <div id="authModal"
+      class="fixed inset-0 hidden items-center justify-center bg-black/60 backdrop-blur-sm z-[12000] px-4">
+      <div class="absolute inset-0" data-auth-overlay></div>
+      <div
+        class="relative bg-white dark:bg-stone-900 text-stone-800 dark:text-stone-100 rounded-2xl shadow-2xl w-full max-w-xl z-10 ring-1 ring-stone-200 dark:ring-stone-700">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-stone-200 dark:border-stone-700">
+          <div class="flex gap-2">
+            <button type="button" data-auth-tab="login"
+              class="auth-tab-btn px-4 py-2 rounded-lg font-semibold bg-stone-100 dark:bg-stone-800 ring-1 ring-stone-200 dark:ring-stone-700">Login</button>
+            <button type="button" data-auth-tab="register"
+              class="auth-tab-btn px-4 py-2 rounded-lg font-semibold text-stone-600 dark:text-stone-300">Register</button>
+          </div>
+          <button type="button" id="closeAuthModal" class="p-2 rounded-full hover:bg-stone-100 dark:hover:bg-stone-800"
+            aria-label="Tutup modal">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
+              <path
+                d="M6.225 4.811 4.811 6.225 10.586 12l-5.775 5.775 1.414 1.414L12 13.414l5.775 5.775 1.414-1.414L13.414 12l5.775-5.775-1.414-1.414L12 10.586 6.225 4.811z" />
+            </svg>
+          </button>
+        </div>
+        <div class="px-6 pt-4 pb-2 space-y-4">
+          <div id="authStatus" class="text-sm text-red-500 min-h-[1.5rem]"></div>
+
+          <form id="loginForm" class="space-y-3">
+            <div>
+              <label class="text-sm font-medium">Email</label>
+              <input type="email" name="email" required
+                class="w-full mt-1 rounded-lg px-3 py-2 bg-stone-100 dark:bg-stone-800 ring-1 ring-stone-200 dark:ring-stone-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+              <label class="text-sm font-medium">Password</label>
+              <input type="password" name="password" required
+                class="w-full mt-1 rounded-lg px-3 py-2 bg-stone-100 dark:bg-stone-800 ring-1 ring-stone-200 dark:ring-stone-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <button type="submit"
+              class="w-full py-2.5 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 transition">Login</button>
+          </form>
+
+          <form id="registerForm" class="space-y-3 hidden">
+            <div>
+              <label class="text-sm font-medium">Nama</label>
+              <input type="text" name="name" required
+                class="w-full mt-1 rounded-lg px-3 py-2 bg-stone-100 dark:bg-stone-800 ring-1 ring-stone-200 dark:ring-stone-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+              <label class="text-sm font-medium">Email</label>
+              <input type="email" name="email" required
+                class="w-full mt-1 rounded-lg px-3 py-2 bg-stone-100 dark:bg-stone-800 ring-1 ring-stone-200 dark:ring-stone-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div>
+              <label class="text-sm font-medium">Password</label>
+              <input type="password" name="password" required
+                class="w-full mt-1 rounded-lg px-3 py-2 bg-stone-100 dark:bg-stone-800 ring-1 ring-stone-200 dark:ring-stone-700 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <button type="submit"
+              class="w-full py-2.5 rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 transition">Register</button>
+          </form>
+        </div>
+      </div>
+    </div>
+    <div id="favoritesModal" class="fixed inset-0 hidden z-[20000] bg-black/50 p-4">
+      <div class="mx-auto max-w-xl bg-white dark:bg-stone-900 rounded-2xl p-4 shadow-2xl">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-lg font-bold">Favorit Saya</h3>
+          <button id="favoritesModalClose" class="text-xl">&times;</button>
+        </div>
+        <div id="favoritesList" class="space-y-3 max-h-[70vh] overflow-y-auto"></div>
+      </div>
+    </div>
+
+    <!-- Admin Panel Overlay -->
+    <div id="adminOverlay" class="fixed inset-0 hidden z-[25000] bg-black/70 backdrop-blur">
+      <div
+        class="max-w-6xl w-full mx-auto h-[90vh] mt-6 bg-gradient-to-br from-stone-950 via-slate-950 to-slate-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
+        <div class="flex items-center justify-between px-6 py-4 border-b border-white/10">
+          <div>
+            <p class="text-sm text-stone-300">Kelola lokasi JTM (admin only)</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="adminRefreshBtn"
+              class="px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-sm font-semibold text-white hover:bg-white/20">Refresh</button>
+            <button id="adminCloseBtn"
+              class="px-3 py-2 rounded-lg bg-red-500 text-white text-sm font-semibold hover:bg-red-600">Tutup</button>
+          </div>
+        </div>
+        <div class="px-4 pt-4 space-y-3">
+          <div class="flex items-center gap-2 text-sm">
+            <button id="adminTabLocations"
+              class="px-3 py-2 rounded-lg bg-white/15 border border-white/20 text-white font-semibold">Lokasi</button>
+            <button id="adminTabReviews"
+              class="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-stone-300 hover:bg-white/10">Moderasi
+              Ulasan</button>
+          </div>
+        </div>
+        <div class="p-4 space-y-4 h-[calc(90vh-104px)] overflow-y-auto">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div class="space-y-1">
+              <div class="text-sm font-semibold text-white">Daftar Lokasi</div>
+              <div class="text-xs text-stone-300">Gunakan pencarian untuk filter nama/kategori.</div>
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="adminSearchInput" type="text" placeholder="Cari nama atau kategori..."
+                class="w-full sm:w-72 rounded-lg border border-white/20 bg-white/10 text-white placeholder-stone-400 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400 focus:border-rose-400">
+              <button id="adminAddBtn"
+                class="px-4 py-2 rounded-lg bg-gradient-to-r from-rose-500 to-indigo-500 text-white text-sm font-semibold shadow hover:from-rose-600 hover:to-indigo-600">+
+                Tambah Lokasi</button>
+            </div>
+          </div>
+          <div class="rounded-xl border border-white/10 bg-white/5 backdrop-blur overflow-hidden">
+            <table class="w-full text-sm">
+              <thead>
+                <tr class="text-left text-stone-200 border-b border-white/10">
+                  <th class="py-2 px-3">Nama</th>
+                  <th class="py-2 px-3">Kategori</th>
+                  <th class="py-2 px-3">Rating</th>
+                  <th class="py-2 px-3">Ulasan</th>
+                  <th class="py-2 px-3">Featured</th>
+                  <th class="py-2 px-3 text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="adminTableBody">
+                <tr>
+                  <td colspan="6" class="py-4 text-center text-stone-300">Memuat data...</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div id="adminStatus" class="text-sm text-red-300"></div>
+
+          <div id="adminReviewsPlaceholder" class="hidden text-sm text-stone-300">
+            Moderasi ulasan akan hadir di versi berikutnya.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Admin Form Modal -->
+    <div id="adminFormModal" class="fixed inset-0 hidden z-[26000] bg-black/70 backdrop-blur px-4">
+      <div class="max-w-4xl mx-auto mt-10 bg-slate-900 border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
+        <div
+          class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-gradient-to-r from-rose-600/30 via-slate-900 to-indigo-700/30">
+          <div>
+            <h3 id="adminFormTitle" class="text-lg font-semibold text-white">Tambah Lokasi</h3>
+            <p class="text-sm text-stone-300">Isi data lokasi sesuai kolom.</p>
+          </div>
+          <button id="adminFormClose" class="text-stone-200 hover:text-white text-xl">&times;</button>
+        </div>
+        <form id="adminForm" class="p-6 space-y-4 max-h-[75vh] overflow-y-auto text-stone-100">
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="space-y-1">
+              <label class="text-sm font-semibold">Nama *</label>
+              <input id="admName"
+                class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400"
+                required>
+            </div>
+            <div class="space-y-1">
+              <label class="text-sm font-semibold">Kategori *</label>
+              <input id="admCategory"
+                class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400"
+                required>
+            </div>
+            <div class="space-y-1 md:col-span-2">
+              <label class="text-sm font-semibold">Alamat *</label>
+              <input id="admAddress"
+                class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400"
+                required>
+            </div>
+            <div class="space-y-1 md:col-span-2">
+              <label class="text-sm font-semibold">Deskripsi Singkat</label>
+              <input id="admShortDesc"
+                class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400"
+                placeholder="Opsional">
+            </div>
+            <div class="space-y-1 md:col-span-2">
+              <label class="text-sm font-semibold">Deskripsi Lengkap</label>
+              <textarea id="admDescription" rows="3"
+                class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400"></textarea>
+            </div>
+            <div class="space-y-1">
+              <label class="text-sm font-semibold">Foto Utama (URL)</label>
+              <input id="admMainPhoto"
+                class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400"
+                placeholder="https://...">
+            </div>
+            <div class="space-y-1">
+              <label class="text-sm font-semibold">Foto Tambahan (pisahkan baris)</label>
+              <textarea id="admPhotos" rows="3"
+                class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400"
+                placeholder="https://...\nhttps://..."></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <label class="text-sm font-semibold">Latitude *</label>
+                <input id="admLat"
+                  class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400"
+                  placeholder="-6.2">
+              </div>
+              <div class="space-y-1">
+                <label class="text-sm font-semibold">Longitude *</label>
+                <input id="admLng"
+                  class="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm focus:ring-2 focus:ring-rose-400"
+                  placeholder="106.8">
+              </div>
+            </div>
+            <div class="space-y-2 md:col-span-2">
+              <label class="text-sm font-semibold">Pilih Koordinat di Peta</label>
+              <div id="admMap" class="h-56 rounded-xl overflow-hidden border border-white/10"></div>
+              <p class="text-xs text-stone-300">Klik peta untuk mengisi latitude dan longitude.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <input id="admFeatured" type="checkbox" class="h-4 w-4">
+              <label for="admFeatured" class="text-sm font-semibold">Tandai Featured</label>
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-2 border-t border-white/10 pt-4">
+            <button type="button" id="admCancel"
+              class="px-4 py-2 rounded-lg border border-white/20 text-sm font-semibold hover:bg-white/5">Batal</button>
+            <button type="submit" id="admSubmit"
+              class="px-4 py-2 rounded-lg bg-gradient-to-r from-rose-500 to-indigo-500 text-white text-sm font-semibold hover:from-rose-600 hover:to-indigo-600">Simpan</button>
+          </div>
+          <div id="admFormStatus" class="text-sm text-red-300"></div>
+        </form>
+      </div>
+    </div>
+
+    <!-- NEW: Background Image Container -->
+    <div class="absolute top-0 left-0 right-0 h-80 w-full z-0">
+      <div class="absolute inset-0 bg-cover bg-center"
+        style="background-image: url('https://images.unsplash.com/photo-1626908953932-6a0595305152?q=80&w=2070&auto=format&fit=crop');">
+      </div>
+    </div>
+
+    <!-- Mobile Header Toggle -->
+    <button id="mobileHeaderToggle" type="button" aria-controls="headerPanel" aria-expanded="false"
+      class="fixed top-4 left-4 z-[600] sm:hidden inline-flex items-center gap-2 rounded-full px-3 py-2 bg-white/90 dark:bg-stone-900/90 text-stone-800 dark:text-stone-100 shadow-lg ring-1 ring-stone-200 dark:ring-stone-700 backdrop-blur">
+      <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="currentColor" viewBox="0 0 16 16">
+        <path
+          d="M1.5 3.5A.5.5 0 0 1 2 3h12a.5.5 0 0 1 0 1H2a.5.5 0 0 1-.5-.5zm0 5A.5.5 0 0 1 2 8h12a.5.5 0 0 1 0 1H2a.5.5 0 0 1-.5-.5zm0 5A.5.5 0 0 1 2 13h12a.5.5 0 0 1 0 1H2a.5.5 0 0 1-.5-.5z" />
+      </svg>
+      <span data-label class="text-sm font-semibold">Buka Menu</span>
+    </button>
+
+    <!-- Header (Outside Glow) -->
+    <header id="header" class="absolute top-0 left-0 right-0 z-[5000] w-full transition-all duration-300 pointer-events-none">
+      <div id="headerPanel" class="mx-auto max-w-[1440px] px-2 py-2 md:px-4 md:py-4 pointer-events-auto">
+        <div class="rounded-2xl shadow-lg border border-white/20 dark:border-white/10 ring-1 ring-white/10 flex items-center justify-between px-3 py-2 md:px-6 md:py-4 bg-white/90 dark:bg-stone-900/80 backdrop-blur-xl">
+            
+            <div class="header-logo flex items-center justify-center flex-shrink-0 mr-2">
+              <img src="img/LogoJTM.png" alt="Logo JTM" class="h-8 w-8 md:h-12 md:w-12 rounded-full shadow-md object-cover bg-white dark:bg-stone-900 p-0.5">
+              <span class="ml-3 text-xl font-extrabold tracking-tight font-display bg-clip-text text-transparent bg-gradient-to-r from-red-600 to-blue-600 dark:from-red-500 dark:to-blue-500 hidden md:block">Jakarta Tourist Map</span>
+            </div>
+
+            <div class="header-search relative flex-1 max-w-xl mx-2 md:mx-6">
+              <input id="search" type="text" placeholder="Cari..."
+                class="w-full rounded-xl px-3 py-2 md:px-4 md:py-2.5 bg-black/5 dark:bg-white/5 border border-black/5 dark:border-white/10 text-stone-800 dark:text-stone-100 placeholder-stone-500 focus:outline-none focus:ring-2 focus:ring-red-500/50 backdrop-blur-sm transition-all text-sm md:text-base"
+                autocomplete="off" />
+              <div id="searchResults"
+                class="absolute top-full left-0 right-0 mt-2 bg-white/95 dark:bg-stone-800/95 backdrop-blur-sm rounded-xl shadow-lg ring-1 ring-stone-200 dark:ring-stone-700 hidden overflow-hidden max-h-60 overflow-y-auto no-scrollbar z-[60]">
+              </div>
+            </div>
+
+            <div class="header-actions flex items-center gap-2 md:gap-3 flex-shrink-0">
+              
+              <div class="flex items-center" title="Ganti Tema">
+                  <label for="themeToggle" class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="themeToggle" class="sr-only peer">
+                    <div class="toggle-bg w-10 h-6 md:w-14 md:h-7 rounded-full peer peer-focus:ring-2 peer-focus:ring-red-500 dark:peer-focus:ring-blue-500 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 md:after:h-6 md:after:w-6 after:transition-all after:flex after:items-center after:justify-center"></div>
+                  </label>
+              </div>
+
+              <div class="hidden md:flex items-center gap-3">
+  <!-- Tombol favorit & admin tetap ada kalau nanti mau dipakai -->
+  <!-- Favorit button removed -->
+
+  <button id="adminPanelBtn" type="button"
+          class="hidden px-3 py-1.5 rounded-xl bg-gradient-to-r from-red-500 to-blue-600
+                 text-white text-sm font-semibold shadow hover:opacity-90">
+      Admin
+  </button>
+
+  <!-- DROPDOWN DESKTOP BARU (mirip mobile) -->
+  <div class="relative">
+    <button id="desktopProfileBtn"
+            class="h-9 w-9 rounded-full bg-stone-900/90 border border-white/20
+                   flex items-center justify-center text-stone-100 shadow-md overflow-hidden">
+      <!-- ikon user sama seperti versi mobile -->
+      <svg xmlns="http://www.w3.org/2000/svg"
+           class="w-5 h-5 text-stone-100"
+           viewBox="0 0 20 20" fill="currentColor">
+        <path fill-rule="evenodd"
+              d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z"
+              clip-rule="evenodd" />
+      </svg>
+    </button>
+
+    <div id="desktopProfileMenu"
+         class="hidden absolute right-0 mt-2 w-64 rounded-2xl
+                bg-stone-900/95 text-stone-100
+                shadow-2xl border border-white/10 overflow-hidden
+                z-[12000]">
+      <div id="desktopProfileContent" class="text-sm"></div>
+    </div>
+  </div>
+</div>
+
+              <div class="relative md:hidden">
+                  <button id="mobileProfileBtn" class="h-8 w-8 rounded-full bg-stone-200 dark:bg-stone-700 flex items-center justify-center overflow-hidden border border-stone-300 dark:border-stone-600 shadow-sm">
+                      <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-stone-500 dark:text-stone-300" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clip-rule="evenodd" />
+                      </svg>
+                  </button>
+                  
+                  <div id="mobileProfileMenu" class="hidden absolute top-full right-0 mt-3 w-48 bg-white dark:bg-stone-900 rounded-xl shadow-2xl ring-1 ring-black/5 dark:ring-white/10 overflow-hidden transform origin-top-right transition-all z-[6000]">
+                      <div id="mobileProfileContent" class="flex flex-col text-sm text-stone-700 dark:text-stone-200">
+                          </div>
+                  </div>
+              </div>
+
+            </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Layout -->
+    <div class="pt-28 pb-8 px-4 w-full h-screen flex flex-col items-center relative z-10" id="layout">
+      
+      <!-- Content Area (Sidebar + Map with Glow) -->
+      <div class="w-full max-w-[1440px] flex-1 min-h-0 relative">
+        
+        <div class="jtm-glow-border w-full h-full shadow-2xl relative rounded-3xl">
+          <div class="jtm-dashboard-inner">
+
+           <!-- Map (Background Layer) -->
+           <div id="map" class="w-full h-full border-none outline-none"></div>
+
+           
+           <!-- Sidebar -->
+           <aside id="sidebar" class="hidden lg:flex flex-col h-full relative z-20 expanded">
+             <div class="sidebar-header">
+               <button id="mobileSidebarClose" class="mobile-sidebar-close lg:hidden mr-3" aria-label="Tutup Sidebar">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+               </button>
+
+               <div id="sidebar-title-area" class="flex-1 overflow-hidden whitespace-nowrap transition-opacity duration-300">
+                  <button id="featureMenuBtn" class="flex items-center gap-2 text-sm font-bold text-stone-800 dark:text-stone-200">
+                     <span>Filter & Sortir</span>
+                     <svg class="arrow-icon w-3 h-3" fill="currentColor" viewBox="0 0 16 16"><path d="M7.247 11.14 2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z"/></svg>
+                  </button>
+               </div>
+               
+               <button id="sidebar-toggler" class="sidebar-toggle-btn hidden lg:flex" title="Toggle Sidebar">
+                 <svg id="sidebar-toggler-icon" class="w-4 h-4 transition-transform duration-500" fill="currentColor" viewBox="0 0 16 16"><path fill-rule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z"/></svg>
+               </button>
+             </div>
+
+             <div id="featureMenuContent" class="overflow-hidden transition-all duration-300 bg-black/5 dark:bg-black/10 px-4">
+                <p class="text-xs text-stone-500 dark:text-stone-400 mb-2 pt-3">Urutkan berdasarkan:</p>
+                <div class="space-y-1 pb-3" id="sortOptions">
+                  <button data-sort="default" class="sort-btn">Paling Sesuai</button>
+                  <button data-sort="rating" class="sort-btn">Rating Tertinggi</button>
+                  <button data-sort="reviews" class="sort-btn">Paling Populer (Ulasan)</button>
+                </div>
+             </div>
+
+             <div class="flex-1 overflow-hidden relative">
+               <div id="sidebar-content-full" class="absolute inset-0 overflow-y-auto p-4 space-y-3 transition-opacity duration-300 opacity-100">
+                  <div id="list" class="space-y-3"></div>
+               </div>
+               <div id="sidebar-content-mini" class="absolute inset-0 overflow-y-auto p-2 flex flex-col items-center gap-3 transition-opacity duration-300 opacity-0 pointer-events-none">
+                  <!-- Icons will be injected here -->
+               </div>
+             </div>
+           </aside>
+
+          <!-- Map -->
+          <main class="flex-1 h-full relative overflow-hidden bg-stone-200 dark:bg-stone-950">
+
+          <div class="absolute top-20 left-0 right-0 md:top-4 md:left-4 md:right-4 z-[400] flex pointer-events-none transition-all duration-300 pl-4 md:pl-0 overflow-x-auto no-scrollbar">
+    
+                <div id="categoryGridContainer" 
+                     class="pointer-events-auto flex md:grid md:grid-flow-col md:auto-cols-fr gap-3 p-1.5 rounded-2xl bg-transparent min-w-max md:min-w-0 pr-4 md:pr-0 w-full">
+                     </div>
+            
+          </div>
+
+            <!-- NEW: Info Sidebar -->
+            <div id="infoSidebar"
+              class="info-sidebar absolute top-0 left-0 w-full sm:w-[360px] h-full max-w-full sm:max-w-[360px] sui-glass shadow-2xl z-[10000] flex flex-col pointer-events-auto">
+              <div class="sidebar-view-container">
+                <div id="infoSidebarDetailView" class="sidebar-view flex flex-col">
+                  <!-- Main content area with background image and scrolling text -->
+                  <div class="relative flex-grow overflow-y-auto" id="infoSidebarScroller">
+                    <div class="absolute top-0 left-0 w-full h-72 sm:h-80 z-[1] info-sidebar-hero">
+                      <!-- === SLIDER FOTO DESTINASI === -->
+                      <div id="infoImageSlider" class="relative w-full h-full overflow-hidden rounded-b-xl z-[10100]">
+                        <div id="sliderTrack" class="flex transition-transform duration-500 ease-in-out z-[1]"
+                          style="will-change: transform;">
+                          <!-- Gambar akan dimuat otomatis lewat JS -->
+                        </div>
+                        <!-- Tombol panah kiri -->
+                        <button id="prevBtn"
+                          class="absolute top-1/2 left-2 -translate-y-1/2 z-[40] bg-black/40 text-white p-2 rounded-full hover:bg-black/60 pointer-events-auto"
+                          aria-label="previous">
+                          &#10094;
+                        </button>
+    
+                        <!-- Tombol panah kanan -->
+                        <button id="nextBtn"
+                          class="absolute top-1/2 right-2 -translate-y-1/2 z-[40] bg-black/40 text-white p-2 rounded-full hover:bg-black/60 pointer-events-auto"
+                          aria-label="next">
+                          &#10095;
+                        </button>
+    
+                        <!-- Gradasi (di bawah tombol) -->
+                        <div
+                          class="absolute inset-0 pointer-events-none bg-gradient-to-t from-stone-50/80 via-stone-50/40 to-transparent dark:from-stone-900/80 dark:via-stone-900/40">
+                        </div>
+                      </div>
+                    </div>
+    
+                    <!-- All Text Content, scrollable -->
+                    <!-- === Area Teks (scrollable) === -->
+                    <div class="relative z-10 p-4 pt-72 pointer-events-none info-sidebar-body">
+                      <div class="text-stone-800 dark:text-stone-100 pointer-events-auto">
+                        <h2 id="infoSidebarTitle" class="text-xl font-semibold leading-tight mb-1">Nama Lokasi</h2>
+                        <p id="infoSidebarSubtitle" class="text-xs text-stone-700 dark:text-stone-400 mb-2">Kategori • Kota
+                        </p>
+                        <div id="infoSidebarContent" class="space-y-2 text-[12.5px] leading-snug"></div>
+                      </div>
+                    </div>
+    
+                  </div>
+    
+                  <!-- Buttons at the bottom, fixed -->
+                  <div id="infoSidebarActions"
+                    class="p-4 border-t border-stone-200 dark:border-stone-700 flex-shrink-0 bg-stone-50/50 dark:bg-stone-900/50">
+                    <div class="flex flex-wrap gap-2">
+                      <button id="infoSidebarRouteBtn"
+                        class="flex-1 min-w-[110px] rounded-xl px-3 py-2 text-sm font-semibold text-white bg-gradient-to-r from-red-600 to-blue-600 hover:opacity-90 active:scale-[0.98] transition">
+                        Tentukan<br />Rute
+                      </button>
+                      <button id="infoSidebarFocusBtn"
+                        class="flex-1 min-w-[110px] rounded-xl px-3 py-2 text-sm font-semibold text-stone-800 dark:text-stone-100 bg-stone-200 dark:bg-stone-700 hover:bg-stone-300 dark:hover:bg-stone-600 active:scale-[0.98] transition">
+                        Pusatkan<br />Peta
+                      </button>
+                      <button id="infoSidebarFavBtn"
+                        class="flex-1 min-w-[110px] rounded-xl px-3 py-2 text-sm font-semibold text-stone-800 dark:text-stone-100 border border-stone-300 dark:border-stone-600 bg-transparent hover:bg-stone-100 dark:hover:bg-stone-800 active:scale-[0.98] transition">
+                        Tambah<br />Favorit
+                      </button>
+                    </div>
+                  </div>
+                </div>
+    
+                <!-- Route Planner (Initially Hidden) - REDESIGNED -->
+                <div id="infoSidebarRoutePlanner" class="sidebar-view flex flex-col h-full"
+                  style="opacity: 0; pointer-events: none;">
+                  <div class="p-4 border-b border-stone-200 dark:border-stone-700 flex-shrink-0">
+                    <h3 class="text-xl font-bold text-center text-stone-800 dark:text-stone-100">Perencana Rute</h3>
+                  </div>
+    
+                  <div class="flex-grow p-4 space-y-6 overflow-y-auto">
+                    <!-- Mode Transportasi -->
+                    <div>
+                      <label class="text-sm font-medium text-stone-600 dark:text-stone-400">Mode Transportasi</label>
+                      <div class="relative mt-2 grid grid-cols-3 gap-1 p-1 rounded-xl bg-stone-200 dark:bg-stone-800">
+                        <div id="rp-mode-slider"></div>
+                        <button
+                          class="rpModeBtn relative z-20 flex items-center justify-center px-2 py-2 rounded-lg text-sm font-semibold transition-colors"
+                          data-profile="walking" data-label="Jalan kaki">
+                          Jalan Kaki
+                        </button>
+                        <button
+                          class="rpModeBtn relative z-20 flex items-center justify-center px-2 py-2 rounded-lg text-sm font-semibold transition-colors"
+                          data-profile="motor" data-label="Motor">
+                          Motor
+                        </button>
+                        <button
+                          class="rpModeBtn relative z-20 flex items-center justify-center px-2 py-2 rounded-lg text-sm font-semibold transition-colors"
+                          data-profile="driving" data-label="Mobil">
+                          Mobil
+                        </button>
+                      </div>
+                    </div>
+    
+                    <!-- Input Rute -->
+                    <div class="relative">
+                      <div class="absolute left-4 top-5 bottom-5 w-0.5 bg-stone-200 dark:bg-stone-700 rounded-full"></div>
+                      <div class="space-y-2">
+                        <!-- Start Input -->
+                        <div class="flex items-center gap-2">
+                          <div class="w-8 h-8 flex-shrink-0 flex items-center justify-center relative z-10">
+                            <div class="w-3 h-3 rounded-full bg-emerald-500 ring-4 ring-emerald-500/30"></div>
+                          </div>
+                          <div class="relative flex-grow">
+                            <input id="rpStart" placeholder="Pilih titik awal..."
+                              class="w-full rounded-lg pl-3 pr-20 py-2.5 bg-white/80 dark:bg-stone-800/70 ring-1 ring-stone-300 dark:ring-stone-700 outline-none focus:ring-2 focus:ring-blue-500"
+                              autocomplete="off">
+                            <div class="absolute inset-y-0 right-0 flex items-center pr-1.5 gap-1">
+                              <button id="rpStartLocate" title="Gunakan lokasi saya"
+                                class="p-1.5 rounded-md text-stone-500 dark:text-stone-400 hover:bg-stone-200 dark:hover:bg-stone-700">
+                                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                                  fill="currentColor">
+                                  <path
+                                    d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3c-.46-4.17-3.77-7.48-7.94-7.94V1h-2v2.06C6.83 3.52 3.52 6.83 3.06 11H1v2h2.06c.46 4.17 3.77 7.48 7.94 7.94V23h2v-2.06c4.17-.46 7.48-3.77 7.94-7.94H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z" />
+                                </svg>
+                              </button>
+                              <button id="rpStartPick" title="Pilih di peta"
+                                class="p-1.5 rounded-md text-stone-500 dark:text-stone-400 hover:bg-stone-200 dark:hover:bg-stone-700">
+                                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                                  fill="currentColor">
+                                  <path
+                                    d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
+                                </svg>
+                              </button>
+                            </div>
+                            <div id="rpStartResults"
+                              class="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-stone-800 rounded-lg shadow-lg ring-1 ring-stone-200 dark:ring-stone-700 hidden overflow-hidden z-10">
+                            </div>
+                          </div>
+                        </div>
+    
+                        <!-- Swap Button -->
+                        <div class="pl-3.5">
+                          <button id="rpSwap"
+                            class="p-1.5 rounded-full bg-stone-200 dark:bg-stone-700 text-stone-600 dark:text-stone-300 hover:bg-stone-300 dark:hover:bg-stone-600 relative z-10">
+                            <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor">
+                              <path d="M9 3L5 7h3v7h2V7h3l-4-4zM19 17h-3v-7h-2v7h-3l4 4 4-4z" />
+                            </svg>
+                          </button>
+                        </div>
+    
+                        <!-- End Input -->
+                        <div class="flex items-center gap-2">
+                          <div class="w-8 h-8 flex-shrink-0 flex items-center justify-center relative z-10">
+                            <div class="w-3 h-3 rounded-full bg-red-500 ring-4 ring-red-500/30"></div>
+                          </div>
+                          <div class="relative flex-grow">
+                            <input id="rpEnd" placeholder="Pilih tujuan..."
+                              class="w-full rounded-lg pl-3 pr-10 py-2.5 bg-white/80 dark:bg-stone-800/70 ring-1 ring-stone-300 dark:ring-stone-700 outline-none focus:ring-2 focus:ring-blue-500"
+                              autocomplete="off">
+                            <div class="absolute inset-y-0 right-0 flex items-center pr-1.5">
+                              <button id="rpEndPick" title="Pilih di peta"
+                                class="p-1.5 rounded-md text-stone-500 dark:text-stone-400 hover:bg-stone-200 dark:hover:bg-stone-700">
+                                <svg class="w-5 h-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
+                                  fill="currentColor">
+                                  <path
+                                    d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
+                                </svg>
+                              </button>
+                            </div>
+                            <div id="rpEndResults"
+                              class="absolute top-full left-0 right-0 mt-1 bg-white dark:bg-stone-800 rounded-lg shadow-lg ring-1 ring-stone-200 dark:ring-stone-700 hidden overflow-hidden z-10">
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+    
+                    <div class="pt-4 space-y-2">
+                      <button id="rpGo"
+                        class="w-full px-4 py-3 rounded-xl bg-gradient-to-r from-red-600 to-blue-600 text-white font-bold hover:opacity-90 transition-opacity transform hover:scale-[1.02]">Tampilkan
+                        Rute</button>
+                      <button id="rpReset"
+                        class="w-full px-4 py-2.5 rounded-xl bg-stone-200 dark:bg-stone-700 font-semibold hover:bg-stone-300 dark:hover:bg-stone-600 transition-colors text-sm">Reset</button>
+                    </div>
+                  </div>
+    
+                  <div
+                    class="flex items-center justify-between px-4 py-2 text-xs text-stone-500 dark:text-stone-400 border-t border-stone-200 dark:border-stone-700 flex-shrink-0">
+                    <span>Berangkat sekarang</span>
+                    <span id="currentTimeClock" class="font-mono font-semibold"></span>
+                  </div>
+                  <div id="routeList"
+                    class="flex-grow overflow-y-auto divide-y divide-stone-200 dark:divide-stone-800 bg-stone-100 dark:bg-stone-800/50">
+                  </div>
+                </div>
+    
+              </div>
+    
+              <button id="infoSidebarNavBtn"
+                class="absolute top-3 right-3 bg-black/40 text-white rounded-full p-2 hover:bg-black/60 transition-colors z-20">
+                <!-- Icon will be changed by JS -->
+              </button>
+            </div>
+    
+            <!-- Map moved to .jtm-dashboard-inner root -->
+    
+            <!-- Route info banner - REDESIGNED -->
+            <div id="routeInfo" class="absolute bottom-24 lg:bottom-4 left-1/2 z-[400] w-auto">
+              <div class="min-w-[280px] p-3 rounded-2xl shadow-xl glass border border-white/30 dark:border-stone-700/50">
+                <div id="routeSummary" class="route-info-grid">
+                  <!-- Content will be injected by JS -->
+                </div>
+              </div>
+            </div>
+    
+    
+            <!-- Floating controls on map -->
+                                    <div id="map-controls-wrapper" class="absolute top-32 right-3 md:top-28 md:right-4 z-[400] flex flex-col gap-3 items-end pointer-events-none transition-all duration-300">
+                                      
+                                      <div class="relative group pointer-events-auto" id="layerControlWrapper">
+                                        <div id="layerOptions" class="hidden absolute top-0 right-12 pr-2 flex items-center gap-3 bg-white dark:bg-stone-900 p-2 rounded-xl shadow-2xl border border-stone-200 dark:border-stone-700 transition-all origin-right">
+                                           <button class="layer-opt flex flex-col items-center gap-1 group" data-layer="default">
+                                            <div class="w-12 h-12 rounded-lg bg-stone-100 border-2 border-transparent group-[.active]:border-blue-500 overflow-hidden relative shadow-inner">
+                                               <div class="absolute inset-0 bg-[#e5e7eb] opacity-50"></div>
+                                               <div class="absolute top-2 left-2 w-8 h-1 bg-[#94a3b8] rounded-full transform -rotate-12"></div>
+                                               <div class="absolute bottom-2 right-2 w-6 h-6 bg-[#86efac] rounded-full"></div>
+                                            </div>
+                                            <span class="text-[10px] font-semibold text-stone-600 dark:text-stone-300">Default</span>
+                                          </button>
+                                          <button class="layer-opt flex flex-col items-center gap-1 group" data-layer="satellite">
+                                            <div class="w-12 h-12 rounded-lg bg-stone-800 border-2 border-transparent group-[.active]:border-blue-500 overflow-hidden relative shadow-inner">
+                                               <div class="absolute inset-0 bg-[url('https://mt1.google.com/vt/lyrs=s&x=1&y=1&z=1')] bg-cover opacity-80"></div>
+                                            </div>
+                                            <span class="text-[10px] font-semibold text-stone-600 dark:text-stone-300">Satelit</span>
+                                          </button>
+                                          <button class="layer-opt flex flex-col items-center gap-1 group" data-layer="traffic">
+                                            <div class="w-12 h-12 rounded-lg bg-stone-200 border-2 border-transparent group-[.active]:border-blue-500 overflow-hidden relative shadow-inner">
+                                               <div class="absolute inset-0 bg-[#e5e7eb]"></div>
+                                               <div class="absolute top-1/2 left-0 right-0 h-1.5 bg-red-500 transform -rotate-12"></div>
+                                               <div class="absolute top-1/3 left-2 right-2 h-1.5 bg-green-500 transform -rotate-12"></div>
+                                            </div>
+                                            <span class="text-[10px] font-semibold text-stone-600 dark:text-stone-300">Lalu Lintas</span>
+                                          </button>
+                                        </div>
+                        
+                                        <button id="mapLayerBtn" class="w-10 h-10 rounded-xl bg-white/90 dark:bg-stone-800/80 text-stone-700 dark:text-white shadow-lg border border-stone-200 dark:border-white/10 flex items-center justify-center hover:bg-white dark:hover:bg-stone-700 backdrop-blur-md transition-transform active:scale-95 pointer-events-auto">
+                                          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16">
+                                            <path d="M8.235 1.559a.5.5 0 0 0-.47 0l-7.5 4a.5.5 0 0 0 0 .882L3.188 8 .264 9.559a.5.5 0 0 0 0 .882l7.5 4a.5.5 0 0 0 .47 0l7.5-4a.5.5 0 0 0 0-.882L12.813 8l2.922-1.559a.5.5 0 0 0 0-.882l-7.5-4zm3.515 7.008L14.438 10 8 13.433 1.562 10 4.25 8.567l3.515 1.874a.5.5 0 0 0 .47 0l3.515-1.874zM8 9.433 1.562 6 8 2.567 14.438 6 8 9.433z"/>
+                                          </svg>
+                                        </button>
+                                      </div>
+                        
+                                      <button id="locateBtn" class="w-10 h-10 rounded-xl bg-white/90 dark:bg-stone-800/80 text-blue-600 shadow-lg border border-stone-200 dark:border-white/10 flex items-center justify-center hover:bg-white dark:hover:bg-stone-700 backdrop-blur-md transition-transform active:scale-95 pointer-events-auto">
+                                         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 16 16"><path d="M8 16s6-5.686 6-10A6 6 0 0 0 2 6c0 4.314 6 10 6 10zm0-7a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>
+                                      </button>
+                        
+                                    </div>
+            <div class="absolute inset-x-0 bottom-6 z-[400] flex justify-center pointer-events-none">
+              <button id="scroll-down-btn" class="pointer-events-auto px-5 py-2.5 rounded-full bg-gradient-to-r from-red-600/90 to-blue-600/90 text-white font-semibold shadow-lg hover:shadow-red-500/20 hover:scale-105 transition-all flex items-center gap-2 backdrop-blur-sm border border-white/20">
+                <span>Info Lainnya</span>
+                <svg class="w-4 h-4 animate-bounce" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"></path></svg>
+              </button>
+            </div>
+    
+            <!-- Bottom sheet (mobile results) -->
+            <div id="sheet" class="lg:hidden fixed bottom-0 left-0 right-0 z-40 sheet translate-y-full">
+              <div
+                class="mx-auto max-w-[600px] rounded-t-2xl bg-stone-50 dark:bg-stone-800 shadow-2xl border-t border-stone-200 dark:border-stone-700">
+                <div class="p-2 flex items-center justify-center">
+                  <div class="w-12 h-1.5 rounded-full bg-stone-300 dark:bg-stone-600 cursor-pointer"></div>
+                </div>
+                <div class="px-3 pb-3 text-sm text-stone-500 dark:text-stone-400">Hasil pencarian</div>
+                <div id="listMobile" class="max-h-[45vh] overflow-y-auto px-3 pr-4 pb-4 space-y-3"></div>
+              </div>
+            </div>
+    
+                </main>
+              </div>
+              </div>
+            </div>
+          </div>
+    <div id="jtm-sections" class="mt-16 md:mt-20 lg:mt-24">
+
+    <!-- NEW: Intro Section -->
+    <section id="jtm-intro-hero-section" class="jtm-section mt-24 md:mt-32">
+      <div class="jtm-intro-hero relative w-full overflow-hidden rounded-3xl bg-[#050509]">
+        <!-- Background video -->
+        <video
+          class="absolute inset-0 w-full h-full object-cover opacity-95"
+          src="video/sui1.mp4"
+          autoplay
+          muted
+          loop
+          playsinline
+        ></video>
+
+        <!-- Optional dark overlay for better contrast -->
+        <div class="absolute inset-0 bg-gradient-to-b from-black/35 via-black/10 to-black/45"></div>
+
+        <!-- Foreground content -->
+        <div class="relative z-10 flex flex-col items-center justify-center text-center px-6 md:px-12 py-16 md:py-20 min-h-[100vh]">
+          <h2 class="text-4xl md:text-6xl font-extrabold tracking-tight text-white">
+            Jakarta Tourist Map
+          </h2>
+          <p class="mt-4 max-w-2xl text-sm md:text-base text-neutral-100/90">
+            Jelajahi sudut-sudut Jakarta dengan peta interaktif yang hidup. Temukan destinasi ikonik,
+            hidden gems, dan inspirasi perjalananmu berikutnya dalam satu tampilan.
+          </p>
+
+          <div class="mt-8 flex justify-center">
+            <button
+              type="button"
+              class="inline-flex items-center justify-center px-6 py-2.5
+                     rounded-full text-sm font-semibold text-white
+                     bg-gradient-to-r from-red-500 via-pink-500 to-blue-500
+                     shadow-lg shadow-blue-500/30 hover:opacity-90 active:scale-[0.98]
+                     transition"
+              id="btn-mulai-perjalanan"
+            >
+              Mulai Perjalanan
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+
+    <!-- NEW: Cinematic Jakarta Section -->
+<section
+  id="cinematic-jakarta"
+  class="jtm-section jtm-section-shell jtm-scroll-section relative py-16 md:py-20 lg:py-24"
+>
+  <!-- WRAPPER PANEL FULL-WIDTH, ATAS & BAWAH ROUNDED -->
+  <div
+    class="relative w-full overflow-hidden rounded-[48px] bg-black pb-24 md:pb-28 lg:pb-32"
+  >
+    <!-- Glow halus di belakang -->
+    <div
+      class="pointer-events-none absolute inset-x-0 -top-40 h-72 bg-gradient-to-b from-red-500/25 via-purple-600/20 to-transparent blur-3xl"
+    ></div>
+
+    <!-- KONTEN, MASIH MAX-W DAN DICENTER -->
+    <div
+      class="relative z-10 mx-auto max-w-6xl px-4 md:px-6 lg:px-10 pb-14 pt-10 flex flex-col items-center text-center gap-6"
+    >
+      <!-- Badge -->
+      <span
+        class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border border-white/15 bg-white/5 text-xs font-medium tracking-wide text-stone-100"
+      >
+        Jakarta Tourist Map – Feature
+      </span>
+
+      <!-- Judul di tengah -->
+      <h2
+        class="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-stone-50 category-font"
+      >
+        Cinematic
+        <span
+          class="bg-gradient-to-r from-red-500 via-purple-500 to-blue-500 text-transparent bg-clip-text"
+        >
+          Jakarta
+        </span>
+      </h2>
+
+      <!-- Deskripsi -->
+      <p class="max-w-2xl text-lg leading-relaxed text-stone-300">
+        Rasakan detak ibu kota dalam frame sinematik: perpaduan citylight, garis
+        langit, dan momen harian yang hidup 24/7.
+      </p>
+
+      <!-- Chip kecil -->
+      <div
+        class="flex flex-wrap items-center justify-center gap-3 text-sm text-stone-300"
+      >
+        <span
+          class="px-3 py-1 rounded-full border border-white/15 bg-white/5 text-xs font-medium tracking-wide text-stone-100"
+        >
+          Jakarta by night &amp; day
+        </span>
+        <span class="text-stone-300">
+          Mulai jelajah spot-spot ikonik di sekitar Monas lewat peta di atas.
+        </span>
+      </div>
+
+      <!-- VIDEO DI BAWAH TEKS & DIPERBESAR -->
+      <div class="relative w-full max-w-5xl mt-6 group">
+        <div class="jtm-cinematic-shell">
+          <iframe
+            src="https://www.youtube.com/embed/7XSyroiA-FI?si=-u3EsqTJg7IfV7TN"
+            allowfullscreen
+          ></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+
+    <!-- NEW: Featured Destinations Section -->
+    <section id="destinasi-populer" class="jtm-section jtm-section-shell jtm-scroll-section relative py-12 md:py-16 lg:py-20">
+      <div class="dp-hero relative w-full overflow-hidden rounded-[48px] bg-gradient-to-b from-[#020617] via-[#020617] to-black py-10 md:py-12 lg:py-14">
+        <!-- background video -->
+        <video
+          class="dp-bg-video"
+          src="video/sui2.mp4"
+          autoplay
+          muted
+          loop
+          playsinline
+        ></video>
+
+        <!-- overlay tipis -->
+        <div class="dp-overlay"></div>
+
+        <div class="relative z-10 mx-auto max-w-7xl px-4 md:px-6 lg:px-8">
+          <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6 mb-4">
+            <div class="space-y-3">
+              <p class="text-sm uppercase tracking-[0.18em] text-stone-300/80 dark:text-stone-400/80">Kurasi JTM</p>
+              <h2 class="text-3xl md:text-4xl font-bold category-font bg-gradient-to-r from-red-500 via-purple-500 to-blue-500 text-transparent bg-clip-text drop-shadow-[0_10px_35px_rgba(59,130,246,0.28)]">
+                Destinasi Populer
+              </h2>
+              <p class="text-stone-200 dark:text-stone-300 max-w-3xl">
+                Pilihan favorit yang lagi ramai dikunjungi. Geser kartu untuk melihat lainnya.
+              </p>
+            </div>
+            <div class="hidden md:flex items-center gap-3 text-sm text-stone-300 dark:text-stone-300">
+              <span class="px-3 py-1 rounded-full border border-white/20 bg-black/30 backdrop-blur-sm">Favorit pengunjung</span>
+            </div>
+          </div>
+          
+          <!-- Swiper -->
+          <div class="swiper featuredSwiper w-full py-10">
+            <div class="swiper-wrapper" id="featured-destinations">
+               <!-- Injected via JS -->
+            </div>
+            <div class="swiper-pagination"></div>
+          </div>
+          
+        </div>
+      </div>
+    </section>
+
+
+
+    <!-- 1. Kategori Vibes Section -->
+    <section id="jtm-vibes" class="jtm-section jtm-section-shell jtm-scroll-section relative py-12 md:py-16 lg:py-20">
+      <div class="relative w-full overflow-hidden rounded-[48px] bg-gradient-to-b from-[#020617] via-[#020617] to-black py-10 md:py-12 lg:py-14">
+        <div class="absolute inset-0 pointer-events-none -z-10">
+          <div class="absolute top-0 left-0 w-96 h-96 bg-purple-500/12 dark:bg-purple-500/20 blur-[140px] rounded-full"></div>
+          <div class="absolute bottom-0 right-0 w-96 h-96 bg-sky-500/10 dark:bg-sky-500/20 blur-[140px] rounded-full"></div>
+        </div>
+        <div class="relative mx-auto max-w-full px-0">
+          <div class="mx-auto max-w-6xl px-4 md:px-6 lg:px-8 flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-8">
+            <div class="space-y-3">
+              <h2 class="text-3xl md:text-4xl font-bold category-font text-stone-900 dark:text-white">
+                Jelajahi Sesuai <span class="bg-gradient-to-r from-purple-500 to-sky-500 text-transparent bg-clip-text">Vibes Kamu</span>
+              </h2>
+              <p class="text-lg text-stone-600 dark:text-stone-300 max-w-2xl">
+                Pilih suasana perjalananmu, biar JTM bantu carikan spot yang pas.
+              </p>
+            </div>
+          </div>
+          
+          <!-- Marquee Container -->
+          <div class="marquee-container">
+             <div id="vibesCards" class="marquee-content">
+                <!-- Injected via JS -->
+             </div>
+             <!-- Cloned content will be added via JS or CSS logic if needed, but usually JS populates marquee-content -->
+          </div>
+          
+        </div>
+      </div>
+    </section>
+
+
+
+    <!-- 2. Event & Seasonal Highlight Section -->
+    <section id="jtm-events" class="jtm-section jtm-section-shell jtm-scroll-section relative py-12 md:py-16 lg:py-20">
+      <div class="relative w-full overflow-hidden rounded-[48px] bg-gradient-to-b from-[#020617] via-[#020617] to-black py-10 md:py-12 lg:py-14">
+        <div class="absolute inset-0 pointer-events-none -z-10">
+          <div class="absolute top-8 right-6 w-72 h-72 bg-amber-400/15 blur-[150px]"></div>
+          <div class="absolute bottom-0 left-0 w-80 h-80 bg-blue-500/10 blur-[150px]"></div>
+        </div>
+        <div class="relative mx-auto max-w-6xl px-4 md:px-6 lg:px-8 grid lg:grid-cols-[1fr,1.15fr] gap-10 items-start">
+          <div class="sticky-event-sidebar space-y-6 z-10">
+            
+            <div class="relative w-32 h-32 mb-4">
+              <dotlottie-player 
+                 src="https://lottie.host/5a8e036e-2234-4537-88f4-30756779352e/GenYQ8sS5C.json" 
+                 background="transparent" 
+                 speed="1" 
+                 style="width: 100%; height: 100%;" 
+                 loop 
+                 autoplay>
+              </dotlottie-player>
+              <div class="absolute inset-0 bg-red-500/20 blur-xl rounded-full -z-10"></div>
+            </div>
+
+            <h2 class="text-3xl md:text-4xl font-bold category-font text-stone-900 dark:text-white">
+              Event & <span class="bg-gradient-to-r from-red-500 to-amber-500 text-transparent bg-clip-text">Seasonal Highlight</span>
+            </h2>
+            <p class="text-lg text-stone-600 dark:text-stone-300">
+              Pilihan event dan momen spesial yang bisa kamu nikmati di Jakarta. Klik event untuk langsung lihat spot terkait di peta.
+            </p>
+            <div class="flex flex-wrap gap-2 text-sm text-stone-500 dark:text-stone-400">
+              <span class="px-3 py-1 rounded-full border border-stone-200 dark:border-white/15 bg-white/60 dark:bg-white/5">Festival</span>
+              <span class="px-3 py-1 rounded-full border border-stone-200 dark:border-white/15 bg-white/60 dark:bg-white/5">Kuliner</span>
+              <span class="px-3 py-1 rounded-full border border-stone-200 dark:border-white/15 bg-white/60 dark:bg-white/5">Family</span>
+              <span class="px-3 py-1 rounded-full border border-stone-200 dark:border-white/15 bg-white/60 dark:bg-white/5">Citylight</span>
+            </div>
+          </div>
+          <div id="eventsList" class="space-y-5">
+          </div>
+        </div>
+      </div>
+    </section>
+
+
+
+    <!-- 3. Tips Jelajah Jakarta Section -->
+    <section id="jtm-tips" class="jtm-section jtm-section-tips jtm-scroll-section relative">
+     <div class="jtm-section-inner">
+       <header class="jtm-section-header jtm-section-header-center">
+         <p class="jtm-section-pill">Panduan Singkat</p>
+         <h2 class="jtm-section-title">
+           Tips <span class="text-gradient">Jelajah Jakarta</span>
+         </h2>
+         <p class="jtm-section-subtitle">
+           Sedikit bocoran biar perjalananmu lebih aman, nyaman, dan efisien.
+         </p>
+       </header>
+
+       <div class="jtm-tips-grid">
+         <!-- TIP 1 -->
+         <article class="jtm-tip-card tip-transport">
+           <div class="jtm-tip-header">
+             <span class="jtm-tip-icon tip-icon-green">➤</span>
+             <h3 class="jtm-tip-title">Transport &amp; Arah</h3>
+           </div>
+           <ul class="jtm-tip-list">
+             <li>Utamakan MRT/TransJakarta untuk hemat waktu.</li>
+             <li>Gunakan fitur <strong>“Lokasi saya”</strong> lalu tekan <strong>Arahkan</strong> di sidebar.</li>
+             <li>Aktifkan layer <strong>Lalu Lintas</strong> saat jam sibuk.</li>
+           </ul>
+         </article>
+
+         <!-- TIP 2 -->
+         <article class="jtm-tip-card tip-time">
+           <div class="jtm-tip-header">
+             <span class="jtm-tip-icon tip-icon-yellow">⏱</span>
+             <h3 class="jtm-tip-title">Waktu &amp; Cuaca</h3>
+           </div>
+           <ul class="jtm-tip-list">
+             <li>Pilih pagi atau senja untuk spot outdoor dan sunset.</li>
+             <li>Siapkan payung atau jaket ringan di musim hujan.</li>
+             <li>Atur destinasi favorit supaya cepat ditemukan lagi.</li>
+           </ul>
+         </article>
+
+         <!-- TIP 3 -->
+         <article class="jtm-tip-card tip-offline">
+           <div class="jtm-tip-header">
+             <span class="jtm-tip-icon tip-icon-blue">≡</span>
+             <h3 class="jtm-tip-title">Hemat &amp; Offline</h3>
+           </div>
+           <ul class="jtm-tip-list">
+             <li>Gunakan kartu cashless &amp; top up sebelum berangkat.</li>
+             <li>Simpan rute alternatif (jalan kaki/angkot lokal) kalau macet.</li>
+             <li>Unduh peta offline area tujuan untuk jaga-jaga.</li>
+           </ul>
+         </article>
+
+         <!-- TIP 4 -->
+         <article class="jtm-tip-card tip-safe">
+           <div class="jtm-tip-header">
+             <span class="jtm-tip-icon tip-icon-pink">★</span>
+             <h3 class="jtm-tip-title">Aman &amp; Nyaman</h3>
+           </div>
+           <ul class="jtm-tip-list">
+             <li>Prioritaskan area ramai saat malam &amp; simpan barang di depan.</li>
+             <li>Cek jam operasional lokasi sebelum berangkat.</li>
+             <li>Tanya <strong>JTM AI</strong> untuk rute tercepat atau rekomendasi spot.</li>
+           </ul>
+         </article>
+       </div>
+     </div>
+    </section>
+
+    <!-- 4. Tentang JTM Section (Updated) -->
+    <section id="jtm-about" class="jtm-section jtm-section-about jtm-scroll-section relative overflow-hidden bg-stone-100 dark:bg-stone-900/50">
+     <div class="jtm-section-inner">
+       <div class="jtm-about-card">
+         <!-- LEFT COLUMN -->
+         <div class="jtm-about-left">
+           <p class="jtm-section-pill">WebGIS Jakarta</p>
+           <div class="jtm-about-title-row">
+             <img src="img/LogoJTM.png" alt="Logo Jakarta Tourist Map" class="jtm-about-logo">
+             <h2 class="jtm-about-title">
+               Tentang Jakarta Tourist Map (JTM)
+             </h2>
+           </div>
+
+           <p class="jtm-about-text">
+             JTM adalah kompas digital untuk menemukan sudut ikonik hingga hidden gems Jakarta.
+             Peta interaktif, pencarian cerdas, filter kategori multi pilihan, dan rute GraphHopper
+             bikin perjalananmu lebih terencana dan terasa rapi.
+           </p>
+
+           <p class="jtm-about-text">
+             Didukung chatbot <strong>JTM AI</strong> untuk tanya rekomendasi, info rute, sampai tips
+             hemat waktu langsung di lapangan.
+           </p>
+
+           <p class="jtm-about-note">
+             Mulai jelajah dari peta di atas atau tanya JTM AI kalau masih bingung.
+           </p>
+         </div>
+
+         <!-- RIGHT COLUMN -->
+         <div class="jtm-about-right">
+           <h3 class="jtm-about-subtitle">Apa yang membuat JTM berbeda?</h3>
+           <ul class="jtm-about-list">
+             <li>Data destinasi terkurasi lengkap dengan foto asli.</li>
+             <li>Routing multi-profil (mobil, motor, jalan kaki) dengan animasi rute.</li>
+             <li>Sidebar detail dengan aksi instan: favorit, arahkan, fokus peta.</li>
+             <li>Mode terang/gelap dengan aksen gradien khas JTM.</li>
+           </ul>
+
+           <h3 class="jtm-about-subtitle">Teknologi &amp; Visi</h3>
+           <ul class="jtm-about-list">
+             <li>WebGIS berbasis Leaflet + GraphHopper untuk rute cepat.</li>
+             <li>Data GeoJSON internal dengan opsi integrasi API eksternal.</li>
+             <li>JTM AI sebagai asisten untuk rekomendasi dan panduan fitur.</li>
+             <li>Fokus pada pengalaman <em>mobile-first</em> yang ringan dan responsif.</li>
+           </ul>
+         </div>
+       </div>
+     </div>
+    </section>
+
+    </div>
+
+    <!-- NEW: Footer Section -->
+    <footer class="py-12 relative overflow-hidden bg-transparent">
+      <div class="absolute inset-0 pointer-events-none hidden dark:block">
+        <div class="absolute -left-8 top-4 w-72 h-72 bg-rose-500/12 blur-[130px]"></div>
+        <div class="absolute right-0 bottom-0 w-80 h-80 bg-blue-600/12 blur-[140px]"></div>
+      </div>
+      <div class="mx-auto max-w-[1400px] px-4 sm:px-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8 text-sm">
+          <div>
+            <h3 class="font-semibold text-lg mb-4 text-stone-900 dark:text-stone-100">Pembuat & Kontak</h3>
+            <div class="space-y-4 text-stone-700 dark:text-stone-300">
+              <div>
+                <p class="font-semibold text-stone-800 dark:text-stone-200">Fijar Satria Pinandita Mangkaunna</p>
+                <p class="text-xs">S1 Teknologi Informasi</p>
+                <div class="flex items-center gap-3 mt-1">
+                  <a href="https://www.instagram.com/fjrs_07?igsh=aHczMjV3MW5kcmV6" target="_blank"
+                    class="hover:text-red-500 transition-colors">Instagram</a>
+                  <a href="https://www.linkedin.com/in/fijar-satria-963927318" target="_blank"
+                    class="hover:text-blue-500 transition-colors">LinkedIn</a>
+                </div>
+              </div>
+              <div>
+                <p class="font-semibold text-stone-800 dark:text-stone-200">Muhammad Shofwan Budiman</p>
+                <p class="text-xs">S1 Teknik Telekomunikasi</p>
+                <div class="flex items-center gap-3 mt-1">
+                  <a href="https://www.instagram.com/soft_0ne/" target="_blank"
+                    class="hover:text-red-500 transition-colors">Instagram</a>
+                  <a href="https://www.linkedin.com/in/soft01" target="_blank"
+                    class="hover:text-blue-500 transition-colors">LinkedIn</a>
+                </div>
+              </div>
+              <div>
+                <p class="font-semibold text-stone-800 dark:text-stone-200">Wily Franklyn Togatorop</p>
+                <p class="text-xs">S1 Teknologi Informasi</p>
+                <div class="flex items-center gap-3 mt-1">
+                  <a href="https://www.instagram.com/mr.wilyyy" target="_blank"
+                    class="hover:text-red-500 transition-colors">Instagram</a>
+                  <a href="https://www.linkedin.com/in/wily-franklyn-togatorop-818742218" target="_blank"
+                    class="hover:text-blue-500 transition-colors">LinkedIn</a>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div>
+            <h3 class="font-semibold text-lg mb-3 text-stone-900 dark:text-stone-100">Sumber Data & Teknologi</h3>
+            <ul class="list-disc pl-5 space-y-1 text-stone-700 dark:text-stone-300">
+              <li><strong>Peta Dasar:</strong> OpenStreetMap</li>
+              <li><strong>Layanan Rute:</strong> GraphHopper (via proxy)</li>
+              <li><strong>Dataset Wisata:</strong> GeoJSON Internal</li>
+              <li><strong>Privasi:</strong> Lokasi Anda hanya digunakan untuk menghitung rute dan tidak disimpan.</li>
+            </ul>
+            <p class="text-xs opacity-70 mt-4"><strong>Disclaimer:</strong> Informasi dapat berubah. Selalu periksa
+              sumber resmi.</p>
+          </div>
+        </div>
+        <div
+          class="border-t border-stone-300 dark:border-white/10 mt-8 pt-6 text-center text-xs text-stone-600 dark:text-stone-300">
+          &copy; 2025 JTM Group. All Rights Reserved.
+        </div>
+      </div>
+    </footer>
+
+  </div>
+
+    <!-- JTM AI Floating Chat -->
+  <div id="jtmAiDock" class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 z-[15000] flex flex-col items-end gap-3 pointer-events-none">
+    
+    <div id="jtmAiPanel"
+      class="opacity-0 translate-y-3 pointer-events-none transition duration-300 ease-out w-[420px] max-w-[90vw] max-h-[80vh] sm:max-h-[600px] z-[15000]">
+      <div class="relative rounded-3xl overflow-hidden shadow-2xl">
+        <div class="pointer-events-none absolute -inset-1 bg-gradient-to-r from-red-700 to-blue-700 blur-2xl opacity-70"></div>
+        
+        <div class="relative rounded-3xl border border-slate-200 dark:border-white/10 bg-white text-slate-900 dark:bg-black dark:text-slate-100 shadow-2xl flex flex-col max-h-[80vh] sm:max-h-[600px] pointer-events-auto">
+          <div class="px-5 py-4 border-b border-white/10 jtm-ai-gradient text-white shadow-[0_10px_30px_rgba(0,0,0,0.45)]">
+            <div class="flex items-start justify-between gap-3">
+              <div class="space-y-1.5">
+                <div class="flex items-center gap-3">
+                  <div class="h-10 w-10 rounded-2xl bg-white/90 text-black font-bold text-lg flex items-center justify-center shadow-[0_0_28px_rgba(255,255,255,0.28)]">AI</div>
+                  <div>
+                    <p class="text-[11px] uppercase tracking-[0.18em] text-white/70">Jakarta Tourist Map</p>
+                    <p class="text-base font-semibold">JTM AI Assistant</p>
+                  </div>
+                </div>
+              </div>
+              <div class="flex flex-col items-end gap-2">
+                <button id="jtmAiClose" type="button" aria-label="Tutup JTM AI"
+                  class="text-white/80 hover:text-white transition transform hover:scale-110 focus:outline-none pointer-events-auto">
+                  &times;
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="px-4 pb-3 pt-2 bg-white text-slate-900 dark:bg-black dark:text-slate-100">
+            <div class="text-[11px] uppercase tracking-[0.2em] text-slate-500 dark:text-white/50">Quick prompts</div>
+            <div class="mt-2 flex flex-wrap gap-2">
+              <button type="button" data-ai-prompt="Bantu rute tercepat ke Monas dari Blok M pakai mode mobil." class="pointer-events-auto text-[12px] px-3 py-2 rounded-2xl bg-slate-100 text-slate-900 border border-slate-300 dark:bg-slate-900/80 dark:text-slate-100 dark:border-slate-700 hover:border-transparent hover:bg-gradient-to-r hover:from-red-500/15 hover:to-blue-500/15 hover:text-slate-900 dark:hover:text-slate-100 transition">Rute ke Monas</button>
+              <button type="button" data-ai-prompt="Rekomendasikan tempat nongkrong rooftop yang vibe Jakarta Selatan, cocok buat malam minggu." class="pointer-events-auto text-[12px] px-3 py-2 rounded-2xl bg-slate-100 text-slate-900 border border-slate-300 dark:bg-slate-900/80 dark:text-slate-100 dark:border-slate-700 hover:border-transparent hover:bg-gradient-to-r hover:from-red-500/15 hover:to-blue-500/15 hover:text-slate-900 dark:hover:text-slate-100 transition">Rooftop vibes</button>
+              <button type="button" data-ai-prompt="Cari spot foto malam yang ada citylight di Jakarta Utara." class="pointer-events-auto text-[12px] px-3 py-2 rounded-2xl bg-slate-100 text-slate-900 border border-slate-300 dark:bg-slate-900/80 dark:text-slate-100 dark:border-slate-700 hover:border-transparent hover:bg-gradient-to-r hover:from-red-500/15 hover:to-blue-500/15 hover:text-slate-900 dark:hover:text-slate-100 transition">Citylight Utara</button>
+            </div>
+          </div>
+
+          <div id="jtmAiMessages" class="flex-1 px-4 py-4 space-y-3 overflow-y-auto no-scrollbar bg-white text-slate-900 dark:bg-black dark:text-slate-100 text-sm text-left max-h-[80vh] sm:max-h-[480px]" aria-live="polite">
+            <div class="rounded-2xl border border-slate-200 bg-slate-50 text-slate-700 dark:border-stone-800 dark:bg-stone-900/80 dark:text-stone-200 text-xs leading-relaxed px-3 py-3">Halo! Aku siap bantu jelasin fitur peta, routing GraphHopper, filter kategori, sampai rekomendasi destinasi di data JTM. Tulis pertanyaanmu atau klik salah satu quick prompt.</div>
+          </div>
+
+          <div class="border-t dark:border-stone-800 border-slate-200 dark:bg-stone-950 bg-slate-50">
+            <form id="jtmAiForm" class="p-3 space-y-3">
+              <div class="relative">
+                <textarea id="jtmAiInput" rows="3" placeholder="Tanya apa aja..." class="w-full px-4 py-3 rounded-2xl border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-red-500 dark:border-stone-700 dark:bg-black/80 dark:text-white dark:placeholder:text-stone-500 resize-none pointer-events-auto"></textarea>
+                <div data-ai-enter-hint class="absolute bottom-2 right-3 text-[11px] text-slate-500 dark:text-white/40">Enter untuk kirim</div>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 text-[11px] text-slate-600 dark:text-white/60">
+                  <span class="opacity-70">Bahasa:</span>
+                  <div class="inline-flex rounded-full border border-slate-200 bg-slate-100 p-1 dark:border-white/10 dark:bg-white/5">
+                    <button type="button" data-ai-lang="id" class="px-2 py-1 rounded-full text-slate-700 hover:text-slate-900 hover:bg-slate-200 focus:outline-none dark:text-white/70 dark:hover:text-white dark:hover:bg-white/10 pointer-events-auto">ID</button>
+                    <button type="button" data-ai-lang="en" class="px-2 py-1 rounded-full text-slate-700 hover:text-slate-900 hover:bg-slate-200 focus:outline-none dark:text-white/70 dark:hover:text-white dark:hover:bg-white/10 pointer-events-auto">EN</button>
+                  </div>
+                </div>
+                <button id="jtmAiSend" type="submit" class="pointer-events-auto inline-flex items-center gap-2 px-4 py-2 rounded-2xl jtm-ai-gradient text-white text-sm font-semibold shadow-lg shadow-blue-500/30 hover:brightness-110 hover:shadow-2xl hover:scale-105 active:scale-95 transition focus:outline-none">Kirim</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button id="jtmAiToggle" type="button" class="pointer-events-auto inline-flex items-center gap-2 px-4 py-2 rounded-full jtm-ai-gradient text-white text-sm font-semibold shadow-xl shadow-blue-500/30 border border-white/30 hover:shadow-2xl hover:brightness-110 hover:scale-105 active:scale-95 transition">
+      <span class="inline-flex h-7 w-7 items-center justify-center rounded-full bg-white/20 text-lg">💬</span>
+      <span>JTM AI</span>
+    </button>
+  </div>
+  <!-- End JTM AI Floating Chat -->
+
+
+  <!-- PERBAIKAN: Memuat file data eksternal -->
+  <script src="dataDestinasi.js"></script>
+  <script src="jtm-AI.js"></script>
+  <script src="jtm-routing-gh.js"></script>
+  <script src="auth.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

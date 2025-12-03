@@ -1,0 +1,2414 @@
+html,
+    body,
+    #app {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Header sits at top of app and scrolls with content */
+    #header {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 5000;
+      width: 100%;
+    }
+
+    /* --- NEW: Breathing Gradient Border (Sui Style) - WRAPPER STRATEGY --- */
+    @keyframes jtm-pulse-glow {
+      0%, 100% { opacity: 0.6; filter: blur(8px); }
+      50% { opacity: 1; filter: blur(15px); }
+    }
+
+    /* 1. The Outer Box (The Glowing Border) */
+    .jtm-glow-border {
+      position: relative;
+      border-radius: 24px; /* rounded-3xl */
+      padding: 0;
+      background: transparent;
+      /* glow ke luar tapi lembut */
+      box-shadow: 0 0 12px rgba(59, 130, 246, 0.14);
+      overflow: visible;
+      z-index: 10;
+    }
+
+    /* Breathing Animation on the Border Color */
+    /* 1. Default (LIGHT MODE): Gunakan warna merah & biru yang cerah/vibrant */
+    .jtm-glow-border::before {
+      content: '';
+      position: absolute;
+      inset: -8px;
+      border-radius: inherit;
+      /* GANTI INI: Pakai warna Red-500 (#ef4444) ke Blue-500 (#3b82f6) */
+      background: linear-gradient(135deg, #ef4444, #3b82f6);
+      filter: blur(12px); 
+      opacity: 0.45; /* Sedikit lebih tebal agar terlihat di background putih */
+      z-index: -1;
+      animation: jtm-pulse-glow 4s ease-in-out infinite;
+      transition: all 0.5s ease; /* Supaya smooth saat ganti tema */
+    }
+
+    /* 2. Override (DARK MODE): Kembali ke warna deep/gelap agar elegan */
+    html.dark .jtm-glow-border::before {
+      /* Warna asli sebelumnya: Dark Red ke Dark Blue */
+      background: linear-gradient(135deg, #7f1d1d, #1d4ed8);
+      filter: blur(10px);
+      opacity: 0.32;
+    }
+
+    /* Container utama di dalam jtm-glow-border */
+    .jtm-dashboard-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 22px;
+      display: flex;
+      position: relative;
+      z-index: 0;
+      /* panel solid mengikuti mode dark */
+      background-color: #020617;  /* slate 950-ish */
+    }
+
+    /* Light mode: panel terang, bukan gradient */
+    html:not(.dark) .jtm-dashboard-inner {
+      background-color: #f9fafb;  /* slate 50/100 */
+    }
+
+    /* Map sebagai layer penuh di dalam panel */
+    #map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      z-index: 0;
+      border: none !important;
+
+      /* fallback ketika tile belum ter-load */
+      background-color: #020617;
+    }
+
+    /* Light mode fallback */
+    html:not(.dark) #map {
+      background-color: #f9fafb;
+    }
+
+    /* Main Container (UI Wrapper) - Transparan & Non-blocking */
+    .jtm-dashboard-inner > main {
+        background: transparent !important;
+        position: relative;
+        z-index: 10;
+        flex: 1;
+        min-width: 0;
+        pointer-events: none; /* Allow clicks to pass through to map */
+    }
+
+    /* Re-enable clicks on UI elements inside main */
+    /* .jtm-dashboard-inner > main > * {
+        pointer-events: auto;
+    } REMOVED TO FIX CLICK-THROUGH ISSUES */
+    
+    /* Sidebar: Glass Effect & Positioning */
+    #sidebar {
+      position: relative;
+      z-index: 20;  /* Top layer */
+      display: flex;
+      flex-direction: column;
+      flex: 0 0 auto;
+      overflow: hidden;
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+
+      /* Glassmorphism base (match top bar, more transparent) */
+      background: rgba(255, 255, 255, 0.18);
+      border-right: 1px solid rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    /* Dark Mode Sidebar Glass */
+    .dark #sidebar {
+      background: rgba(30, 30, 30, 0.28);
+      border-right-color: rgba(255, 255, 255, 0.14);
+    }
+    
+    /* Sidebar Sizes */
+    #sidebar.expanded { width: 320px; }
+    #sidebar.collapsed { width: 72px; border-right: none !important; }
+
+    /* Events Sticky Sidebar */
+    .sticky-event-sidebar { 
+      position: sticky; 
+      top: 8rem; 
+      height: fit-content; 
+    }
+
+    .glass {
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      background: rgba(255, 255, 255, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .dark .glass {
+      background: rgba(30, 30, 30, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .sheet {
+      transition: transform 0.3s ease-in-out;
+    }
+
+    .leaflet-routing-container {
+      display: none;
+    }
+
+    .pick-cursor {
+      cursor: crosshair !important;
+    }
+
+    .route-line {
+      filter: drop-shadow(0 0 8px rgba(239, 68, 68, 0.25));
+    }
+
+    .route-line-highlight {
+      stroke-linecap: round;
+      animation: route-flow 1.8s linear infinite;
+    }
+
+    .route-casing {
+      stroke-linecap: round;
+    }
+
+    .route-progress-marker {
+      transition: opacity 0.3s ease;
+    }
+
+    .user-location-icon {
+      width: 24px;
+      height: 24px;
+    }
+
+    .user-location-marker {
+      position: relative;
+      width: 16px;
+      height: 16px;
+      margin: 4px;
+      border-radius: 9999px;
+      background: #2563eb;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.25), 0 8px 16px rgba(15, 23, 42, 0.35);
+    }
+
+    .user-location-marker::after {
+      content: "";
+      position: absolute;
+      inset: -6px;
+      border-radius: 9999px;
+      border: 2px solid rgba(37, 99, 235, 0.5);
+      animation: user-location-pulse 1.8s ease-out infinite;
+    }
+
+    @keyframes route-flow {
+      from {
+        stroke-dashoffset: 0;
+      }
+
+      to {
+        stroke-dashoffset: -120;
+      }
+    }
+
+    @keyframes user-location-pulse {
+      0% {
+        transform: scale(0.7);
+        opacity: 0.9;
+      }
+
+      70% {
+        transform: scale(1.4);
+        opacity: 0;
+      }
+
+      100% {
+        transform: scale(1.4);
+        opacity: 0;
+      }
+    }
+
+    /* Custom Toast Notifications */
+    #toast-container {
+      position: fixed;
+      top: 140px;
+      right: 20px;
+      z-index: 10000;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toast {
+      padding: 12px 18px;
+      border-radius: 12px;
+      color: white;
+      font-weight: 500;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+      opacity: 0;
+      transform: translateX(100%);
+      transition: all 0.4s ease-in-out;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .toast.error {
+      background-color: #ef4444;
+    }
+
+    .toast.warn {
+      background-color: #f59e0b;
+    }
+
+    .toast.info {
+      background-color: #3b82f6;
+    }
+
+    /* Custom Cool Gradient Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: linear-gradient(to bottom, #ef4444, #3b82f6);
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: linear-gradient(to bottom, #dc2626, #2563eb);
+    }
+
+    /* Firefox support */
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: #ef4444 transparent;
+    }
+
+    /* Utilitas untuk menyembunyikan scrollbar tapi tetap bisa di-scroll */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;  /* IE and Edge */
+      scrollbar-width: none;  /* Firefox */
+    }
+
+    /* Sidebar UI */
+    /* Header */
+    .sidebar-header {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 16px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: transparent !important;
+      flex-shrink: 0;
+      transition: all 0.3s ease;
+    }
+
+    /* Clean Header in Collapse */
+    #sidebar.collapsed .sidebar-header {
+      border-bottom: none !important; /* Remove header border */
+      justify-content: center;
+      padding: 0;
+    }
+
+    /* Hide title area completely when collapsed */
+    #sidebar.collapsed #sidebar-title-area {
+      display: none;
+    }
+    
+    /* Toggle Button */
+    .sidebar-toggle-btn {
+      width: 32px; height: 32px;
+      border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(255, 255, 255, 0.05);
+      color: #a8a29e;
+      transition: all 0.2s;
+      margin-left: auto; /* Push to right in expanded */
+    }
+    
+    .sidebar-toggle-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+      color: white;
+    }
+
+    /* Center button in collapsed state & make it pop */
+    #sidebar.collapsed .sidebar-toggle-btn {
+        margin: 0 auto; 
+        background: rgba(255, 255, 255, 0.1);
+        box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+        border: 1px solid rgba(255,255,255,0.05);
+    }
+
+    /* Content Visibility */
+    #sidebar-content-full {
+        transition: opacity 0.3s ease, visibility 0.3s;
+        opacity: 1;
+        visibility: visible;
+        padding: 1rem;
+    }
+    #sidebar.collapsed #sidebar-content-full {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        display: none; /* Remove from flow */
+    }
+
+    #sidebar-content-mini {
+        transition: opacity 0.3s ease, visibility 0.3s;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+    }
+    
+    /* HIDE MINI CONTENT AS REQUESTED - Only Button Visible */
+    #sidebar.collapsed #sidebar-content-mini {
+        display: none !important;
+    }
+
+    /* === DESTINATION CARD  REVISI TAMPILAN SIDEBAR === */
+    .destination-card {
+      position: relative;
+      overflow: hidden;
+      padding: 14px;
+      border-radius: 18px;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      background: rgba(249, 250, 251, 0.94);        /* light mode: abu terang, soft */
+      box-shadow:
+        0 8px 18px rgba(15, 23, 42, 0.06),
+        0 0 0 1px rgba(148, 163, 184, 0.05);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      transition: transform 0.18s ease, box-shadow 0.18s ease,
+                  background 0.18s ease, border-color 0.18s ease;
+    }
+
+    /* Cahaya masuk dari pinggir card (inner glow) */
+    .destination-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease-out;
+      background:
+        radial-gradient(130% 130% at 0% 0%,
+          rgba(239, 68, 68, 0.25) 0,
+          rgba(239, 68, 68, 0.10) 25%,
+          transparent 60%),
+        radial-gradient(130% 130% at 100% 100%,
+          rgba(59, 130, 246, 0.25) 0,
+          rgba(59, 130, 246, 0.10) 25%,
+          transparent 60%);
+    }
+
+    /* Aktif saat hover: cahaya halus di tepi, tengah tetap warna card asli */
+    .destination-card:hover::before {
+      opacity: 1;
+    }
+
+    /* Dark mode: lebih redup, tidak coklat, dekat ke screenshot-mu */
+    .dark .destination-card {
+      background: rgba(15, 23, 42, 0.94);          /* #020617-ish, tapi sedikit transparan */
+      border-color: rgba(148, 163, 184, 0.28);
+      box-shadow:
+        0 14px 30px rgba(15, 23, 42, 0.85),
+        0 0 0 1px rgba(15, 23, 42, 0.9);
+    }
+
+    .destination-card:hover {
+      transform: translateY(-2px);
+      box-shadow:
+        0 16px 40px rgba(15, 23, 42, 0.15),
+        0 0 0 1px rgba(148, 163, 184, 0.18);
+      border-color: rgba(148, 163, 184, 0.35);
+    }
+
+    /* Dark hover: sedikit lebih glow, tapi tetap redup */
+    .dark .destination-card:hover {
+      background: rgba(15, 23, 42, 0.97);
+      box-shadow:
+        0 18px 45px rgba(15, 23, 42, 0.95),
+        0 0 0 1px rgba(148, 163, 184, 0.4);
+    }
+
+    /* Biar konten di dalam card terasa lega */
+    .destination-card > * {
+      border-radius: inherit;
+    }
+
+    /* Layer thumbnails (simulate map types) */
+    .layer-thumb-default {
+      background:
+        linear-gradient(135deg, #10b98155 0%, #10b98133 50%, #0ea5e944 100%),
+        linear-gradient(90deg, #e5e7eb 0%, #f3f4f6 40%, #d1d5db 100%);
+    }
+
+    .layer-thumb-satellite {
+      background:
+        linear-gradient(135deg, #0f172a 0%, #111827 40%, #0b1224 100%),
+        linear-gradient(45deg, rgba(255,255,255,0.12), rgba(255,255,255,0.02));
+    }
+
+    .layer-thumb-traffic {
+      background:
+        repeating-linear-gradient(90deg, rgba(239,68,68,0.7) 0, rgba(239,68,68,0.7) 6px, transparent 6px, transparent 12px),
+        repeating-linear-gradient(0deg, rgba(59,130,246,0.7) 0, rgba(59,130,246,0.7) 6px, transparent 6px, transparent 12px),
+        linear-gradient(135deg, #0ea5e9 0%, #10b981 100%);
+    }
+
+    /* Mini Icons */
+    .mini-cat-btn {
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.25rem;
+      background: rgba(255,255,255,0.05);
+      transition: all 0.2s;
+    }
+    .mini-cat-btn:hover { background: rgba(255,255,255,0.15); }
+    .mini-cat-btn.active { background: linear-gradient(135deg, #ef4444, #3b82f6); color: white; }
+
+    .custom-div-icon {
+      background: transparent !important;
+      border: none !important;
+    }
+
+    .jtm-marker {
+      position: relative;
+      width: 18px;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .jtm-marker-pin {
+      position: relative;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--marker-color, #ef4444);
+      border: 2px solid #ffffff;
+      box-shadow: 0 4px 10px rgba(15, 23, 42, 0.25);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .jtm-marker-pin::before {
+      content: "";
+      position: absolute;
+      inset: 3px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.25);
+    }
+
+    .jtm-marker-pin::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 7px solid var(--marker-color, #ef4444);
+      filter: drop-shadow(0 1px 2px rgba(15, 23, 42, 0.25));
+    }
+
+    .jtm-marker-pin span {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      color: #ffffff;
+      font-size: 8px;
+      font-weight: 700;
+      pointer-events: none;
+    }
+
+    .jtm-marker-label {
+      position: absolute;
+      top: 50%;
+      left: 20px;
+      transform: translateY(-50%) translateX(-6px);
+      background: rgba(255, 255, 255, 0.95);
+      color: var(--marker-color, #ef4444);
+      font-size: 11px;
+      font-weight: 600;
+      font-family: 'Inter', sans-serif;
+      padding: 4px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+      box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
+      white-space: nowrap;
+      max-width: 160px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 5;
+    }
+
+    #map.show-labels .jtm-marker-label,
+    #map.force-labels .jtm-marker-label {
+      opacity: 1;
+      transform: translateY(-50%) translateX(0);
+    }
+
+    .leaflet-marker-icon .location-marker {
+      transition: transform 0.15s ease-out;
+      transform-origin: bottom center;
+    }
+
+    .leaflet-marker-icon:hover .location-marker {
+      transform: scale(1.1);
+    }
+
+    .location-label {
+      background-color: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(0, 0, 0, 0.15);
+      border-radius: 6px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+      color: #374151;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 7px;
+      white-space: nowrap;
+      display: none;
+      /* Disembunyikan secara default */
+    }
+
+    .dark .location-label {
+      background-color: rgba(30, 30, 30, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #f3f4f6;
+    }
+
+    .show-labels .location-label {
+      display: block;
+      /* Tampil saat map memiliki class .show-labels */
+    }
+
+    .category-font {
+      font-family: 'Poppins', sans-serif;
+    }
+
+    .group:hover .featured-title-hover {
+      background: linear-gradient(to right, #ef4444, #3b82f6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      text-fill-color: transparent;
+    }
+
+    /* Tambahan untuk animasi destinasi populer */
+    .featured-item {
+      opacity: 0;
+      transform: translateY(20px);
+      transition: opacity 1s ease-out, transform 1s ease-out;
+    }
+
+    .featured-item.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* === Scroll-Activated Red–Purple–Blue Gradient === */
+    #destinasi-populer {
+      position: relative;
+      isolation: isolate;
+    }
+
+    #destinasi-populer::before {
+      content: "";
+      position: fixed;
+      /* menempel ke viewport, bukan ke section */
+      inset: 0;
+      z-index: -1;
+      /* di belakang konten biasa */
+      pointer-events: none;
+      /* tidak mengganggu interaksi */
+      opacity: var(--grad-opacity, 0);
+      transition: opacity 120ms linear;
+      /* komposisi warna: merah (kiri-atas), biru (kanan-bawah), ungu lembut di tengah */
+      background:
+        radial-gradient(60% 60% at 18% calc(20% + var(--grad-shift, 0)*1px), rgba(239, 68, 68, .45), rgba(239, 68, 68, 0) 60%),
+        radial-gradient(60% 60% at 82% calc(80% - var(--grad-shift, 0)*1px), rgba(37, 99, 235, .45), rgba(37, 99, 235, 0) 60%),
+        radial-gradient(140% 120% at 50% 50%, rgba(99, 102, 241, .18), rgba(99, 102, 241, 0) 70%);
+      filter: saturate(1.05) contrast(1.02);
+    }
+
+    .dark #destinasi-populer::before {
+      background:
+        radial-gradient(60% 60% at 18% calc(20% + var(--grad-shift, 0)*1px), rgba(239, 68, 68, .35), rgba(239, 68, 68, 0) 60%),
+        radial-gradient(60% 60% at 82% calc(80% - var(--grad-shift, 0)*1px), rgba(59, 130, 246, .35), rgba(59, 130, 246, 0) 60%),
+        radial-gradient(140% 120% at 50% 50%, rgba(99, 102, 241, .12), rgba(99, 102, 241, 0) 70%);
+    }
+
+    /* <<< GAYA BARU UNTUK TOMBOL INFO LAINNYA >>> */
+    #scroll-down-btn::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      /* Gradien yang lebih cerah untuk efek hover */
+      background: linear-gradient(to right, rgba(239, 68, 68, 0.9), rgba(59, 130, 246, 0.9));
+      border-radius: 9999px;
+      /* full-rounded */
+      opacity: 0;
+      transition: opacity 0.3s ease-in-out;
+      z-index: -1;
+    }
+
+    #scroll-down-btn:hover::before {
+      opacity: 1;
+    }
+
+    /* <<< GAYA BARU UNTUK TOMBOL ARAHKAN & FOKUS >>> */
+    .btn-hover-lift {
+      transition: transform 0.2s ease;
+    }
+
+    .btn-hover-lift:hover {
+      transform: translateY(-2px);
+    }
+
+    .arahkan-btn-style {
+      position: relative;
+      z-index: 1;
+      overflow: hidden;
+      transition: transform 0.2s ease, color 0.3s ease, border-color 0.3s ease;
+    }
+
+    .arahkan-btn-style::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(to right, rgba(220, 38, 38, 0.7), rgba(37, 99, 235, 0.7));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 0.5rem;
+      /* Tailwind 'rounded-lg' */
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      z-index: -1;
+    }
+
+    .arahkan-btn-style:hover {
+      transform: translateY(-2px);
+      color: white !important;
+      border-color: transparent !important;
+    }
+
+    .arahkan-btn-style:hover::before {
+      opacity: 1;
+    }
+
+    .mobile-sidebar-close {
+      display: none;
+      align-items: center;
+      gap: 0.4rem;
+      padding: 0.4rem 0.9rem;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.12);
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: inherit;
+      border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+
+    .mobile-sidebar-close svg {
+      width: 0.9rem;
+      height: 0.9rem;
+    }
+
+    .dark .mobile-sidebar-close {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.12);
+    }
+
+    /* <<< GAYA BARU UNTUK TOMBOL KATEGORI (REVISI) >>> */
+    #category-slider {
+      position: absolute;
+      top: 0;
+      left: 0;
+      border-radius: 0.5rem;
+      /* WARNA LEBIH GELAP & TRANSPARAN, DENGAN BLUR */
+      background: linear-gradient(to right, rgba(220, 38, 38, 0.7), rgba(37, 99, 235, 0.7));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 8px 20px -10px rgba(99, 102, 241, 0.4);
+      transition: left 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), top 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), width 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), height 0.3s ease, transform 0.2s ease, opacity 0.3s ease;
+      z-index: 1;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .category-btn {
+      position: relative;
+      z-index: 2;
+      transition: transform 0.2s ease, color 0.3s ease;
+      overflow: hidden;
+      /* Penting untuk pseudo-element */
+    }
+
+    .category-btn::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(to right, rgba(220, 38, 38, 0.7), rgba(37, 99, 235, 0.7));
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-radius: 0.5rem;
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      z-index: -1;
+    }
+
+    .category-btn:hover {
+      transform: translateY(-2px);
+    }
+
+    /* LOGIKA HOVER SEBELUMNYA DIKEMBALIKAN */
+    .category-btn:hover:not(.active) {
+      color: white;
+      border-color: transparent;
+    }
+
+    .category-btn:hover:not(.active)::before {
+      opacity: 1;
+    }
+
+    .category-btn.active {
+      color: white;
+      background-color: transparent !important;
+      /* Pastikan background asli transparan agar slider terlihat */
+      border-color: transparent !important;
+    }
+
+    .category-btn.active::before {
+      opacity: 1;
+    }
+
+    #category-slider.hovered {
+      transform: translateY(-2px);
+    }
+
+    /* Filter Menu Transition */
+    #featureMenuContent {
+      max-height: 0;
+      opacity: 0;
+      overflow: hidden;
+      transition: all 0.3s ease-in-out;
+      border-bottom: 1px solid transparent;
+    }
+
+    #featureMenuContent.open {
+      max-height: 200px;
+      opacity: 1;
+      padding-bottom: 8px;
+      border-bottom-color: rgba(255, 255, 255, 0.1);
+    }
+
+    /* Arrow Rotation */
+    .arrow-icon {
+      transition: transform 0.3s ease;
+    }
+    .arrow-icon.rotate-180 {
+      transform: rotate(180deg);
+    }
+
+    /* Sort Button (Sui style) */
+    .sort-btn {
+      position: relative;
+      width: 100%;
+      text-align: left;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.875rem;
+      color: #a8a29e;
+      background-color: transparent;
+      border: 1px solid transparent;
+      overflow: hidden;
+      transition: all 0.2s ease;
+    }
+
+    .sort-btn:hover {
+      background-color: rgba(255, 255, 255, 0.05);
+      color: #e7e5e4;
+    }
+
+    .sort-btn.active {
+      background-color: rgba(239, 68, 68, 0.08);
+      color: #fca5a5;
+      font-weight: 600;
+    }
+
+    .sort-btn.active::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 10px;
+      padding: 1px;
+      background: linear-gradient(135deg, #ef4444, #3b82f6);
+      -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    /* <<< GAYA BARU UNTUK INFO SIDEBAR >>> */
+    #infoSidebar {
+      transition: transform 0.4s ease-in-out, left 0.3s ease-in-out;
+      transform: translateX(-100%);
+      left: 0;
+      overflow: hidden;
+      /* Tambahkan ini untuk memuat gradien */
+    }
+
+    #infoSidebar.open {
+      transform: translateX(0);
+    }
+
+    /* EFEK GRADASI BARU UNTUK SIDEBAR INFO */
+    #infoSidebar::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(60% 70% at 10% 20%, rgba(239, 68, 68, 0.3), transparent 80%),
+        radial-gradient(60% 70% at 90% 80%, rgba(59, 130, 246, 0.3), transparent 80%);
+      filter: blur(50px);
+      opacity: 0;
+      transition: opacity 0.5s 0.2s ease-in-out;
+      /* Sedikit delay agar gradien muncul setelah sidebar masuk */
+    }
+
+    .dark #infoSidebar::before {
+      background:
+        radial-gradient(60% 70% at 10% 20%, rgba(239, 68, 68, 0.25), transparent 80%),
+        radial-gradient(60% 70% at 90% 80%, rgba(59, 130, 246, 0.25), transparent 80%);
+    }
+
+    #infoSidebar.open::before {
+      opacity: 1;
+    }
+
+    /* <<< EFEK GRADASI BARU UNTUK BODY >>> */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      background:
+        radial-gradient(40% 50% at 10% 10%, rgba(239, 68, 68, 0.35), transparent 80%),
+        radial-gradient(40% 50% at 85% 15%, rgba(59, 130, 246, 0.35), transparent 80%),
+        radial-gradient(40% 50% at 90% 90%, rgba(59, 130, 246, 0.35), transparent 80%);
+      filter: blur(60px);
+      opacity: 0;
+      transition: opacity 0.5s ease-in-out;
+    }
+
+    .dark body::before {
+      background:
+        radial-gradient(40% 50% at 10% 10%, rgba(239, 68, 68, 0.25), transparent 80%),
+        radial-gradient(40% 50% at 85% 15%, rgba(59, 130, 246, 0.25), transparent 80%),
+        radial-gradient(40% 50% at 90% 90%, rgba(59, 130, 246, 0.25), transparent 80%);
+    }
+
+    body.show-gradient::before {
+      opacity: 1;
+    }
+
+    /* JTM AI theme tokens */
+    :root {
+      /* Light: JTM red -> slate-blue mid -> JTM blue (no pink/white stop) */
+      --jtm-ai-grad: linear-gradient(135deg, #ef4444 0%, #5b7bd5 48%, #2563eb 100%);
+      --jtm-ai-glow: linear-gradient(135deg, rgba(239, 68, 68, 0.75) 0%, rgba(71, 85, 155, 0.65) 50%, rgba(37, 99, 235, 0.75) 100%);
+    }
+
+    .dark {
+      /* Dark: JTM red -> near-black/indigo -> JTM blue */
+      --jtm-ai-grad: linear-gradient(135deg, #ef4444 0%, #0b1021 48%, #2563eb 100%);
+      --jtm-ai-glow: linear-gradient(135deg, rgba(239, 68, 68, 0.8) 0%, rgba(11, 16, 33, 0.85) 50%, rgba(37, 99, 235, 0.8) 100%);
+    }
+
+    .jtm-ai-gradient {
+      background-image: var(--jtm-ai-grad);
+      background-color: transparent;
+    }
+
+    .jtm-ai-glow {
+      background-image: var(--jtm-ai-glow);
+      background-color: transparent;
+    }
+
+    /* <<< GAYA ANIMASI VIEW SIDEBAR >>> */
+    .sidebar-view-container {
+      position: relative;
+      flex-grow: 1;
+      min-height: 0;
+    }
+
+    .sidebar-view {
+      position: absolute;
+      inset: 0;
+      transition: opacity 0.3s ease-in-out;
+    }
+
+    /* <<< GAYA BARU UNTUK PERENCANA RUTE >>> */
+    #rp-mode-slider {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      border-radius: 0.75rem;
+      /* rounded-xl */
+      background: linear-gradient(to right, #ef4444, #3b82f6);
+      box-shadow: 0 2px 8px -2px rgba(99, 102, 241, 0.5);
+      transition: left 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+      z-index: 10;
+    }
+
+    .rpModeBtn.active {
+      color: white;
+    }
+
+    /* <<< GAYA BARU UNTUK INFO RUTE DI PETA >>> */
+    #routeInfo {
+      transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), opacity 0.4s ease-out;
+      transform: translate(-50%, 20px);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #routeInfo.visible {
+      transform: translate(-50%, 0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .route-info-grid {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      grid-template-rows: auto auto;
+      column-gap: 0.75rem;
+      /* gap-3 */
+      row-gap: 0.1rem;
+      align-items: center;
+      color: #1c1917;
+      /* stone-900 */
+    }
+
+    .dark .route-info-grid {
+      color: #f5f5f4;
+      /* stone-100 */
+    }
+
+    .route-info-icon {
+      grid-row: 1 / span 2;
+      font-size: 2rem;
+      /* text-4xl */
+    }
+
+    .route-info-main {
+      grid-column: 2;
+      grid-row: 1;
+      font-weight: 700;
+      /* font-bold */
+      font-size: 1.125rem;
+      /* text-lg */
+      line-height: 1.2;
+    }
+
+    .route-info-sub {
+      grid-column: 2;
+      grid-row: 2;
+      font-size: 0.875rem;
+      /* text-sm */
+      opacity: 0.9;
+    }
+
+    .route-info-actions {
+      grid-column: 1 / -1;
+      margin-top: 0.75rem;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .route-info-action-btn {
+      flex: 1 1 auto;
+      min-width: 140px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.55rem 1rem;
+      border-radius: 9999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .route-info-action-btn:active {
+      transform: scale(0.98);
+    }
+
+    .route-info-start-btn {
+      background: linear-gradient(135deg, #ef4444, #3b82f6);
+      color: #ffffff;
+      box-shadow: 0 10px 22px rgba(59, 130, 246, 0.28);
+      border: none;
+    }
+
+    .route-info-start-btn:hover {
+      opacity: 0.95;
+      box-shadow: 0 12px 26px rgba(59, 130, 246, 0.34);
+    }
+
+    .dark .route-info-start-btn {
+      box-shadow: 0 12px 28px rgba(59, 130, 246, 0.45);
+    }
+
+    .route-info-stop-btn {
+      background: linear-gradient(135deg, #b91c1c, #ef4444);
+      color: #ffffff;
+      box-shadow: 0 10px 24px rgba(239, 68, 68, 0.28);
+      border: none;
+    }
+
+    .route-info-stop-btn:hover {
+      opacity: 0.95;
+      box-shadow: 0 12px 30px rgba(239, 68, 68, 0.36);
+    }
+
+    .dark .route-info-stop-btn {
+      box-shadow: 0 12px 32px rgba(239, 68, 68, 0.45);
+    }
+
+    .route-info-edit-btn {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+      padding: 0.55rem 1rem;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.08);
+      border: 1px solid rgba(15, 23, 42, 0.16);
+      color: inherit;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .route-info-edit-btn svg {
+      width: 0.95rem;
+      height: 0.95rem;
+    }
+
+    .route-info-edit-btn:hover {
+      background: rgba(15, 23, 42, 0.16);
+    }
+
+    .dark .route-info-edit-btn {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+
+    .dark .route-info-edit-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    /* =========================================
+       CUSTOM THEME TOGGLE (FULL GRADIENT)
+       ========================================= */
+
+    /* 1. TRACK BACKGROUND (Light Mode = Gradient Cerah) */
+    .toggle-bg {
+      /* Menggunakan warna gradasi cerah (Sama seperti tombol 'Mulai Perjalanan') */
+      background: linear-gradient(135deg, #ef4444, #3b82f6); 
+      transition: background 0.3s ease;
+      opacity: 0.9; /* Sedikit transparan agar menyatu */
+    }
+
+    /* 2. TRACK BACKGROUND (Dark Mode = Gradient Gelap JTM AI) */
+    #themeToggle:checked ~ .toggle-bg {
+      /* Menggunakan warna gradasi gelap JTM AI */
+      background: var(--jtm-ai-grad) !important;
+      opacity: 1;
+    }
+
+    /* 3. KNOB (Bulatan Putih) - Default Light Mode (Ikon Matahari) */
+    .toggle-bg::after {
+      background-color: white;
+      border-color: white !important;
+      /* Ikon Matahari Oranye */
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23f59e0b'%3E%3Cpath d='M12 2.25a.75.75 0 01.75.75v2.25a.75.75 0 01-1.5 0V3a.75.75 0 01.75-.75zM7.5 12a4.5 4.5 0 119 0 4.5 4.5 0 01-9 0zM18.894 6.166a.75.75 0 00-1.06-1.06l-1.591 1.59a.75.75 0 101.06 1.061l1.591-1.59zM21.75 12a.75.75 0 01-.75.75h-2.25a.75.75 0 010-1.5H21a.75.75 0 01.75.75zM17.834 18.894a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 10-1.061 1.06l1.59 1.591zM12 18a.75.75 0 01.75.75V21a.75.75 0 01-1.5 0v-2.25A.75.75 0 0112 18zM7.758 17.303a.75.75 0 00-1.061-1.06l-1.591 1.59a.75.75 0 001.06 1.061l1.591-1.59zM6 12a.75.75 0 01-.75.75H3a.75.75 0 010-1.5h2.25A.75.75 0 016 12zM6.697 7.757a.75.75 0 001.06-1.06l-1.59-1.591a.75.75 0 00-1.061 1.06l1.59 1.591z' /%3E%3C/svg%3E");
+      background-size: 65%;
+      background-position: center;
+      background-repeat: no-repeat;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    /* 4. KNOB - Saat Dark Mode (Ikon Bulan) */
+    #themeToggle:checked ~ .toggle-bg::after {
+      transform: translateX(100%);
+      /* Ikon Bulan Biru */
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%233b82f6'%3E%3Cpath fill-rule='evenodd' d='M9.528 1.718a.75.75 0 01.162.819A8.97 8.97 0 009 6a9 9 0 009 9 8.97 8.97 0 003.463-.69.75.75 0 01.981.98 10.503 10.503 0 01-9.694 6.46c-5.799 0-10.5-4.701-10.5-10.5 0-4.368 2.667-8.112 6.46-9.694a.75.75 0 01.818.162z' clip-rule='evenodd' /%3E%3C/svg%3E");
+    }
+
+    /* BARU: Filter CSS untuk Peta Lalu Lintas Mode Gelap */
+    .map-dark-traffic .leaflet-tile-pane {
+      filter: invert(1) hue-rotate(180deg) brightness(95%) contrast(90%);
+    }
+
+    .mobile-sidebar-toggle {
+      display: none;
+      width: 100%;
+      margin-top: 0.75rem;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.6rem 0.9rem;
+      border-radius: 9999px;
+      background: rgba(15, 23, 42, 0.72);
+      color: #f8fafc;
+      font-weight: 600;
+      font-size: 0.85rem;
+      box-shadow: 0 18px 32px -18px rgba(15, 23, 42, 0.65);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: transform 0.2s ease, opacity 0.2s ease;
+    }
+
+    .mobile-sidebar-toggle svg {
+      width: 1rem;
+      height: 1rem;
+    }
+
+    .mobile-sidebar-toggle:active {
+      transform: scale(0.97);
+    }
+
+    .dark .mobile-sidebar-toggle {
+      background: rgba(24, 24, 27, 0.72);
+      color: #e5e7eb;
+    }
+
+    /* =========================================
+       PERBAIKAN LAYOUT MOBILE (RESPONSIVE)
+       ========================================= */
+
+    /* Tablet & Mobile Breakpoint */
+    @media (max-width: 1024px) {
+      /* 1. SIDEBAR UTAMA (List Destinasi) - Off-Canvas Drawer */
+      #sidebar {
+        position: fixed;
+        inset: 0 auto 0 0; /* Top-Bottom-Left nempel, Right auto */
+        width: 85vw; /* Lebar 85% layar HP */
+        max-width: 360px;
+        height: 100dvh; /* Dynamic Viewport Height */
+        background: rgba(15, 23, 42, 0.95); /* Gelap solid dengan sedikit transparan */
+        backdrop-filter: blur(20px);
+        -webkit-backdrop-filter: blur(20px);
+        z-index: 9999; /* Paling atas, menutupi header */
+        transform: translateX(-100%); /* Sembunyi ke kiri */
+        transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s ease;
+        opacity: 0;
+        pointer-events: none;
+        border-right: 1px solid rgba(255, 255, 255, 0.1);
+        display: flex !important; /* Paksa flex agar layout dalam sidebar rapi */
+        flex-direction: column;
+        padding-top: 0; /* Reset padding */
+      }
+      
+      /* State ketika Sidebar Terbuka */
+      #sidebar.mobile-open {
+        transform: translateX(0);
+        opacity: 1;
+        pointer-events: auto;
+      }
+      
+      /* Header Sidebar Mobile */
+      .sidebar-header {
+        padding: 1rem 1.25rem;
+        min-height: 70px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        background: rgba(0,0,0,0.2);
+        border-bottom: 1px solid rgba(255,255,255,0.05) !important;
+      }
+
+      /* Sembunyikan toggler desktop (panah kecil) di mobile */
+      #sidebar-toggler {
+        display: none !important; 
+      }
+
+      /* Tampilkan tombol CLOSE khusus mobile */
+      .mobile-sidebar-close {
+        display: inline-flex !important;
+        align-items: center;
+        justify-content: center;
+        width: 36px; 
+        height: 36px;
+        border-radius: 10px;
+        background: rgba(255,255,255,0.1);
+        color: white;
+        border: 1px solid rgba(255,255,255,0.1);
+        cursor: pointer;
+      }
+
+      /* Overlay Gelap di belakang sidebar saat aktif */
+      body.sidebar-open::after {
+        content: '';
+        position: fixed;
+        inset: 0;
+        background: rgba(0,0,0,0.6);
+        backdrop-filter: blur(4px);
+        z-index: 9990; /* Tepat di bawah sidebar */
+        animation: fadeIn 0.3s ease;
+      }
+
+      /* 2. INFO SIDEBAR (Detail Tempat) - Bottom Sheet Style */
+      #infoSidebar {
+        top: auto !important; /* Reset top */
+        bottom: 0;
+        left: 0;
+        right: 0;
+        width: 100%;
+        max-width: 100%;
+        height: 75vh; /* Tinggi maksimal 75% layar */
+        max-height: 75dvh;
+        border-radius: 24px 24px 0 0; /* Sudut atas membulat */
+        transform: translateY(110%); /* Sembunyi ke bawah */
+        transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1); /* Smooth springy effect */
+        z-index: 8000; /* Di atas map, di bawah sidebar utama */
+        box-shadow: 0 -10px 40px rgba(0,0,0,0.3);
+        border: 1px solid rgba(255,255,255,0.1);
+        border-bottom: none;
+      }
+
+      #infoSidebar.open {
+        transform: translateY(0);
+      }
+      
+      /* Padding konten info sidebar di mobile */
+      #infoSidebar .info-sidebar-hero {
+        height: 180px; 
+      }
+      #infoSidebar .info-sidebar-body {
+        padding-top: 190px; /* Jarak dari atas agar tidak tertutup foto */
+        padding-bottom: 80px; /* Ruang untuk tombol aksi di bawah */
+      }
+
+      /* 3. ROUTE INFO (Estimasi Waktu) - Floating Card */
+      #routeInfo {
+        bottom: 90px; /* Di atas bottom nav/actions */
+        left: 1rem;
+        right: 1rem;
+        width: auto;
+        transform: translateY(20px);
+        opacity: 0;
+      }
+      #routeInfo.visible {
+        transform: translateY(0);
+        opacity: 1;
+      }
+      
+      /* Tombol edit rute di mobile */
+      .route-info-edit-btn {
+        display: inline-flex;
+      }
+
+      /* 4. PENYESUAIAN HEADER & SEARCH */
+      /* Header Dashboard */
+      .pt-28 {
+        padding-top: 6rem; /* Kurangi padding top body */
+      }
+      
+      /* Pindahkan Toggle Destinasi (Tombol 'Destinasi') agar melayang enak */
+      .mobile-sidebar-toggle {
+        display: flex;
+        position: fixed;
+        bottom: 2rem;
+        left: 50%;
+        transform: translateX(-50%);
+        z-index: 500; /* Di atas map, di bawah sidebar */
+        background: #0f172a;
+        color: white;
+        border: 1px solid rgba(255,255,255,0.2);
+        padding: 10px 24px;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+      }
+      
+      /* Sembunyikan toggle ini jika Info Sidebar terbuka */
+      body:has(#infoSidebar.open) .mobile-sidebar-toggle {
+        display: none;
+      }
+
+      /* 5. MAP CONTROLS (Layer, Zoom, Lokasi) */
+      #map-controls-wrapper {
+        top: auto;
+        bottom: 240px; /* Naikkan supaya tidak tertutup sheet info */
+        right: 1rem;
+        transition: bottom 0.3s ease;
+      }
+      
+      /* Jika Info Sidebar terbuka, geser controls lebih ke atas atau sembunyikan */
+      body:has(#infoSidebar.open) #map-controls-wrapper {
+        bottom: 80vh; 
+        opacity: 0;
+        pointer-events: none;
+      }
+    }
+    
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+/* Initial state: hidden & pushed down */
+    .jtm-scroll-section {
+      opacity: 0;
+      transform: translateY(40px) scale(0.98);
+      filter: blur(4px);
+      transition:
+        opacity 0.6s cubic-bezier(0.22, 0.61, 0.36, 1),
+        transform 0.6s cubic-bezier(0.22, 0.61, 0.36, 1),
+        filter 0.6s cubic-bezier(0.22, 0.61, 0.36, 1);
+      will-change: opacity, transform, filter;
+    }
+
+    /* When section is visible in viewport */
+    .jtm-scroll-section.jtm-section-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      filter: blur(0);
+    }
+
+    /* Section pacing helpers */
+    .jtm-section-shell {
+      position: relative;
+      scroll-margin-top: clamp(5rem, 8vw, 8.5rem);
+    }
+
+    /* Panel utama tiap section (kayak kartu besar Sui) */
+    .jtm-section-panel {
+      border-radius: 2.5rem 2.5rem 0 0; /* sudut atas rounded */
+      overflow: hidden;
+    }
+
+    /* Biar kelihatan ekstra smooth di desktop */
+    @media (min-width: 1024px) {
+      .jtm-section-panel {
+        border-radius: 3rem 3rem 0 0;
+      }
+    }
+
+    @keyframes jtm-cinematic-breathe {
+      0%, 100% { filter: blur(20px); opacity: 0.6; transform: scale(0.99); }
+      50% { filter: blur(35px); opacity: 0.9; transform: scale(1.01); }
+    }
+
+    /* Outer wrapper for cinematic video */
+    .jtm-cinematic-shell {
+      position: relative;
+      box-sizing: border-box;
+      aspect-ratio: 21 / 9; /* 21:9 responsive */
+      border-radius: 24px;
+      background: #000;
+      /* No padding/border, overflow visible for breathing glow */
+      overflow: visible;
+    }
+
+    /* Breathing Glow Background */
+    .jtm-cinematic-shell::before {
+      content: "";
+      position: absolute;
+      inset: -2px;
+      border-radius: inherit;
+      background: linear-gradient(to right, #ef4444, #3b82f6);
+      z-index: -1;
+      animation: jtm-cinematic-breathe 4s ease-in-out infinite;
+    }
+
+    /* Video iframe itself */
+    .jtm-cinematic-shell > iframe {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border: none;
+      border-radius: 24px;
+      background-color: #141414; /* inner background behind video */
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Intro Hero Fullscreen */
+    .jtm-intro-hero {
+      width: 100vw;          /* full viewport width */
+      margin-left: 50%;      /* center relative to page */
+      transform: translateX(-50%) translateY(40px);
+      min-height: 100vh;     /* full viewport height */
+      position: relative;
+      opacity: 0;
+      transition:
+        opacity 700ms ease-out,
+        transform 700ms ease-out;
+    }
+
+    /* Visible state when in view */
+    .jtm-intro-hero.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Destinasi Populer Video Hero */
+    .dp-hero {
+      position: relative;
+      background-color: #050509; /* fallback */
+    }
+    .dp-bg-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.95;
+      pointer-events: none;
+    }
+    .dp-overlay {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.35));
+      pointer-events: none;
+    }
+
+    @media (min-width: 1024px) {
+      .jtm-section-shell {
+        min-height: 70vh;
+      }
+    }
+
+    /* Fallback gradient if an image is missing */
+    .jtm-img-fallback {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.35), rgba(12, 10, 24, 0.85), rgba(37, 99, 235, 0.4));
+    }
+   /* === Tentang JTM section layout (REVISI FIXED) === */
+   .jtm-section-about {
+     padding-top: 4rem;
+     padding-bottom: 4rem;
+   }
+
+   .jtm-about-card {
+     /* Light Mode: Background Putih & Shadow Halus */
+     background: #ffffff;
+     border-radius: 28px;
+     border: 1px solid rgba(0, 0, 0, 0.08);
+     box-shadow: 0 20px 50px rgba(0, 0, 0, 0.05);
+     padding: 2.5rem 2.75rem;
+     display: grid;
+     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+     gap: 2.5rem;
+     transition: all 0.3s ease;
+   }
+
+   /* Dark Mode: Kembali ke Tampilan Gelap Elegan */
+   .dark .jtm-about-card {
+     background: rgba(15, 23, 42, 0.96);            
+     border: 1px solid rgba(148, 163, 184, 0.4);
+     box-shadow: 0 32px 120px rgba(15, 23, 42, 0.95);
+   }
+
+   @media (max-width: 1024px) {
+     .jtm-about-card {
+       grid-template-columns: minmax(0, 1fr);
+       padding: 2.2rem 1.8rem;
+     }
+   }
+
+   .jtm-about-logo {
+     width: 60px;
+     height: 60px;
+     border-radius: 18px;
+     margin-right: 1rem;
+     /* Tambah shadow tipis di light mode agar logo menonjol */
+     box-shadow: 0 4px 10px rgba(0,0,0,0.08);
+   }
+
+   .jtm-about-title-row {
+     display: flex;
+     align-items: center;
+     gap: 1rem;
+     margin-bottom: 1.1rem;
+   }
+
+   .jtm-about-title {
+     font-size: clamp(1.8rem, 3vw, 2.4rem);
+     font-weight: 700;
+     /* Light Mode: Judul Hitam */
+     color: #0f172a; 
+   }
+
+   .dark .jtm-about-title {
+     /* Dark Mode: Judul Putih */
+     color: #f9fafb;
+   }
+
+   .jtm-about-text {
+     font-size: 0.97rem;
+     line-height: 1.7;
+     /* Light Mode: Abu Tua (Slate 700) - Jelas dibaca */
+     color: #334155; 
+     margin-bottom: 0.8rem;
+   }
+
+   .dark .jtm-about-text {
+     /* Dark Mode: Abu Terang */
+     color: rgba(226, 232, 240, 0.92);
+   }
+
+   .jtm-about-note {
+     font-size: 0.9rem;
+     /* Light Mode: Abu Medium */
+     color: #64748b; 
+     margin-top: 0.5rem;
+     font-style: italic;
+   }
+
+   .dark .jtm-about-note {
+     /* Dark Mode: Abu Silver */
+     color: rgba(148, 163, 184, 0.95);
+   }
+
+   .jtm-about-subtitle {
+     font-size: 1rem;
+     font-weight: 600;
+     /* Light Mode: Subjudul Gelap */
+     color: #1e293b; 
+     margin-bottom: 0.5rem;
+   }
+
+   .dark .jtm-about-subtitle {
+     /* Dark Mode: Subjudul Putih */
+     color: #e5e7eb;
+   }
+
+   .jtm-about-list {
+     margin: 0 0 1.25rem;
+     padding-left: 1.1rem;
+     font-size: 0.9rem;
+     line-height: 1.7;
+     /* Light Mode: List item Abu Tua */
+     color: #334155; 
+     list-style: disc;
+   }
+
+   .dark .jtm-about-list {
+     /* Dark Mode: List item Abu Terang */
+     color: rgba(209, 213, 219, 0.95);
+   }
+
+   .jtm-about-list li + li {
+     margin-top: 0.25rem;
+   }
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.35), rgba(12, 10, 24, 0.85), rgba(37, 99, 235, 0.4));
+    }
+
+     /* === Event & Seasonal Highlight (Video Grid Edition) === */
+    /* === Tips section layout === */
+   /* === Tips section layout (REVISI OPTIMIZED) === */
+   .jtm-section-tips {
+     padding-top: 4rem;
+     padding-bottom: 4rem;
+   }
+
+   .jtm-section-inner {
+     max-width: 1160px;
+     margin: 0 auto;
+   }
+
+   .jtm-section-header-center {
+     text-align: center;
+     margin-bottom: 2.5rem;
+   }
+
+   .jtm-section-pill {
+     display: inline-flex;
+     align-items: center;
+     justify-content: center;
+     padding: 0.3rem 0.9rem;
+     border-radius: 999px;
+     font-size: 0.75rem;
+     letter-spacing: 0.08em;
+     text-transform: uppercase;
+     margin-bottom: 0.75rem;
+
+     /* Light Mode: Pill terang border tipis */
+     background: rgba(255, 255, 255, 0.6);
+     border: 1px solid rgba(0, 0, 0, 0.1);
+     color: #475569;
+     backdrop-filter: blur(4px);
+   }
+
+   .dark .jtm-section-pill {
+     /* Dark Mode: Kembali ke gaya gelap */
+     background: rgba(15, 23, 42, 0.9);
+     border-color: rgba(148, 163, 184, 0.45);
+     color: rgba(226, 232, 240, 0.9);
+   }
+
+   .jtm-section-title {
+     font-size: clamp(1.9rem, 3vw, 2.4rem);
+     font-weight: 700;
+     margin-bottom: 0.4rem;
+     /* Light Mode: Judul Gelap */
+     color: #0f172a; 
+   }
+
+   .dark .jtm-section-title {
+     /* Dark Mode: Judul Putih */
+     color: #f9fafb;
+   }
+
+   .jtm-section-subtitle {
+     font-size: 0.95rem;
+     /* Light Mode: Abu tua agar terbaca jelas (PERBAIKAN REQUEST) */
+     color: #334155; 
+     font-weight: 500;
+   }
+
+   .dark .jtm-section-subtitle {
+     /* Dark Mode: Abu terang */
+     color: rgba(209, 213, 219, 0.9);
+   }
+
+   /* Gradient Khas JTM (Merah ke Biru) */
+   .text-gradient {
+     background: linear-gradient(to right, #ef4444, #3b82f6);
+     -webkit-background-clip: text;
+     -webkit-text-fill-color: transparent;
+     background-clip: text;
+     color: transparent;
+   }
+
+   /* Grid Layout */
+   .jtm-tips-grid {
+     display: grid;
+     grid-template-columns: repeat(4, minmax(0, 1fr));
+     gap: 1.5rem;
+   }
+
+   @media (max-width: 1024px) {
+     .jtm-tips-grid {
+       grid-template-columns: repeat(2, minmax(0, 1fr));
+     }
+   }
+
+   @media (max-width: 640px) {
+     .jtm-tips-grid {
+       grid-template-columns: minmax(0, 1fr);
+     }
+   }
+
+   /* KARTU TIPS (REVISI WARNA) */
+   .jtm-tip-card {
+     display: flex;
+     flex-direction: column;
+     gap: 0.75rem;
+     padding: 1.6rem 1.7rem;
+     border-radius: 24px;
+     
+     /* Light Mode: Background Putih & Shadow Halus */
+     background: #ffffff;
+     border: 1px solid rgba(0, 0, 0, 0.08);
+     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+     transition: transform 0.2s ease, box-shadow 0.2s ease;
+   }
+
+   .dark .jtm-tip-card {
+     /* Dark Mode: Background Gelap seperti semula */
+     background: rgba(15, 23, 42, 0.96);
+     border: 1px solid rgba(148, 163, 184, 0.35);
+     box-shadow: 0 20px 60px rgba(15, 23, 42, 0.9);
+   }
+
+   .jtm-tip-card:hover {
+     transform: translateY(-4px);
+     box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+   }
+   
+   .dark .jtm-tip-card:hover {
+     box-shadow: 0 25px 70px rgba(15, 23, 42, 1);
+   }
+
+   .jtm-tip-header {
+     display: flex;
+     align-items: center;
+     gap: 0.6rem;
+     margin-bottom: 0.25rem;
+   }
+
+   .jtm-tip-icon {
+     width: 28px;
+     height: 28px;
+     border-radius: 999px;
+     display: inline-flex;
+     align-items: center;
+     justify-content: center;
+     font-size: 0.9rem;
+     
+     /* Light Mode: Background icon agak terang */
+     background: #f1f5f9; 
+   }
+
+   .dark .jtm-tip-icon {
+     /* Dark Mode: Background icon gelap */
+     background: rgba(15, 23, 42, 0.9);
+   }
+
+   /* Warna Icon Spesifik */
+   .tip-icon-green { color: #16a34a; border: 1px solid rgba(22, 163, 74, 0.3); }
+   .tip-icon-yellow { color: #ca8a04; border: 1px solid rgba(202, 138, 4, 0.3); }
+   .tip-icon-blue { color: #0284c7; border: 1px solid rgba(2, 132, 199, 0.3); }
+   .tip-icon-pink { color: #e11d48; border: 1px solid rgba(225, 29, 72, 0.3); }
+
+   /* Di Dark Mode, border icon dipertegas sedikit */
+   .dark .tip-icon-green { color: #22c55e; border-color: rgba(34, 197, 94, 0.8); }
+   .dark .tip-icon-yellow { color: #facc15; border-color: rgba(250, 204, 21, 0.8); }
+   .dark .tip-icon-blue { color: #38bdf8; border-color: rgba(56, 189, 248, 0.8); }
+   .dark .tip-icon-pink { color: #fb7185; border-color: rgba(251, 113, 133, 0.85); }
+
+   .jtm-tip-title {
+     font-size: 1rem;
+     font-weight: 700;
+     /* Light Mode: Judul kartu hitam */
+     color: #1e293b;
+   }
+
+   .dark .jtm-tip-title {
+     /* Dark Mode: Judul kartu putih */
+     color: #f9fafb;
+   }
+
+   .jtm-tip-list {
+     list-style: disc;
+     margin: 0;
+     padding-left: 1.1rem;
+     font-size: 0.9rem;
+     line-height: 1.6;
+     /* Light Mode: List teks abu gelap (lebih kontras) */
+     color: #334155; 
+   }
+
+   .dark .jtm-tip-list {
+     /* Dark Mode: List teks abu terang */
+     color: rgba(226, 232, 240, 0.92);
+   }
+
+   .jtm-tip-list li + li {
+     margin-top: 0.25rem;
+   }
+
+    /* WRAPPER UTAMA SECTION EVENT */
+    .jtm-event-hero {
+      position: relative;
+      overflow: hidden;
+      border-radius: 32px;
+      padding: 3rem 1.5rem 4rem;
+      background: #020617; /* fallback */
+    }
+
+    /* BACKGROUND VIDEO */
+    .jtm-event-video-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.7; /* slightly dimmed */
+      pointer-events: none;
+    }
+    
+    /* Gradient Overlay */
+    .jtm-event-overlay {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top, rgba(0, 0, 0, 0.3), rgba(2, 6, 23, 0.95));
+      pointer-events: none;
+    }
+
+    /* KONTEN DI ATAS VIDEO */
+    .jtm-event-content {
+      position: relative;
+      z-index: 1;
+      max-width: 1200px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3rem;
+    }
+
+    /* HEADER TEKS */
+    .jtm-event-header {
+      text-align: center;
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    .jtm-event-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.4rem 1rem;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.9);
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      backdrop-filter: blur(4px);
+      margin-bottom: 1rem;
+    }
+
+    .jtm-event-title {
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 800;
+      line-height: 1.1;
+      color: #ffffff;
+      margin-bottom: 1rem;
+      text-shadow: 0 2px 10px rgba(0,0,0,0.3);
+    }
+
+    .jtm-event-desc {
+      font-size: 1rem;
+      line-height: 1.6;
+      color: rgba(226, 232, 240, 0.9);
+    }
+
+    /* LIST CARD GRID (Responsive, No Horizontal Scroll) */
+    .jtm-event-cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.5rem;
+      width: 100%;
+    }
+
+    /* CARD EVENT */
+    .jtm-event-card {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      border-radius: 24px;
+      padding: 1rem;
+      background: rgba(15, 23, 42, 0.8);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      color: #f9fafb;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    
+    .jtm-event-card:hover {
+        transform: translateY(-6px);
+        box-shadow: 0 14px 40px rgba(0, 0, 0, 0.4);
+        background: rgba(15, 23, 42, 0.9);
+        border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Thumbnail Image */
+    .jtm-event-thumb {
+        width: 100%;
+        height: 180px;
+        border-radius: 16px;
+        overflow: hidden;
+        margin-bottom: 1.25rem;
+        background-color: #1e293b;
+        position: relative;
+    }
+    
+    .jtm-event-thumb img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transition: transform 0.5s ease;
+    }
+    
+    .jtm-event-card:hover .jtm-event-thumb img {
+        transform: scale(1.08);
+    }
+    
+    /* Date Chip inside thumbnail */
+    .jtm-event-thumb-chip {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        background: rgba(0,0,0,0.7);
+        backdrop-filter: blur(4px);
+        color: white;
+        font-size: 0.7rem;
+        font-weight: 700;
+        padding: 0.25rem 0.6rem;
+        border-radius: 8px;
+        border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    .jtm-event-card-body {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+    }
+
+    .jtm-event-card-title {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 0.25rem;
+      line-height: 1.3;
+    }
+
+    .jtm-event-card-meta {
+      font-size: 0.85rem;
+      color: rgba(148, 163, 184, 0.9);
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .jtm-event-card-desc {
+      font-size: 0.9rem;
+      line-height: 1.5;
+      color: rgba(226, 232, 240, 0.8);
+      margin-bottom: 1.25rem;
+      flex-grow: 1; /* Push button to bottom */
+    }
+
+    .jtm-event-cta {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      padding: 0.75rem 1rem;
+      border-radius: 12px;
+      border: none;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #ffffff;
+      background: linear-gradient(135deg, #ef4444, #3b82f6);
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.3);
+      transition: all 0.2s ease;
+    }
+
+    .jtm-event-cta:hover {
+      filter: brightness(1.1);
+      box-shadow: 0 6px 16px rgba(59, 130, 246, 0.4);
+    }
+
+/* Standardized Section Spacing */
+    .jtm-section {
+      /* base: allow first section to keep its own top margin */
+      margin-top: 0;
+    }
+
+    /* Every section that follows another gets the standard uniform gap
+       Gap calculated to match previous (SpaceY + Divider + SpaceY) distance */
+    .jtm-section + .jtm-section {
+      margin-top: 8rem; /* Mobile (approx 32 tailwind unit) */
+    }
+
+    @media (min-width: 768px) {
+      .jtm-section + .jtm-section {
+        margin-top: 10rem; /* MD (approx 40 tailwind unit) */
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .jtm-section + .jtm-section {
+        margin-top: 12rem; /* Desktop (approx 48 tailwind unit) */
+      }
+    }
+
+    /* Glassmorphism Utilities */
+    .sui-glass {
+      background: rgba(255, 255, 255, 0.05);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .dark .sui-glass {
+      background: rgba(10, 10, 10, 0.6);
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    /* Swiper 3D Coverflow Overrides */
+    .swiper-slide {
+      transition: all 0.3s;
+    }
+    
+    .swiper-slide-active {
+      transform: scale(1.05);
+      z-index: 10;
+    }
+
+    /* Marquee Animation Container */
+    .marquee-container {
+      position: relative;
+      width: 100%;
+      overflow: hidden;
+      display: flex;
+      /* Fade effect on left/right edges */
+      mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, black 10%, black 90%, transparent);
+    }
+
+    .marquee-track {
+      display: flex;
+      gap: 2rem;
+      width: max-content;
+      animation: scroll-loop 40s linear infinite;
+    }
+
+    /* Pause on hover */
+    .marquee-container:hover .marquee-track {
+      animation-play-state: paused;
+    }
+
+    @keyframes scroll-loop {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    /* === OVERRIDE LAYOUT MAP + SIDEBAR GLASS === */
+
+    /* Bikin container utama rapi & clip map di dalamnya */
+    .jtm-dashboard-inner {
+      position: relative;
+      display: flex;
+      width: 100%;
+      height: 100%;
+      border-radius: 22px;
+      overflow: hidden;          /* supaya map nggak keluar-keluar */
+    }
+
+    /* Map jadi background penuh di bawah semua UI */
+    .jtm-dashboard-inner #map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: inherit;
+      z-index: 0;
+      border: none !important;
+      background-color: #020617;
+    }
+
+    html:not(.dark) .jtm-dashboard-inner #map {
+      background-color: #f9fafb;
+    }
+
+    /* Main (kanan) tetap di atas map, tapi background transparan */
+    .jtm-dashboard-inner > main {
+      position: relative;
+      z-index: 10;
+      flex: 1;
+      min-width: 0;
+      background: transparent !important;
+      pointer-events: none;      /* biar area kosong kliknya tembus ke map */
+    }
+
+/* TUNING UNTUK HP PORTRAIT (≤ 640px) */
+ @media (max-width: 640px) {
+
+  /* SIDEBAR UTAMA (FILTER + LIST DESTINASI)
+     ▸ cuma ± setengah layar biar map masih kelihatan
+  */
+  .sidebar-panel {
+    width: 60vw;              /* kalau masih terlalu besar, bisa ganti jadi 55vw */
+    max-width: none;          /* jangan dibatasi 340px lagi */
+    padding-top: 5.25rem;     /* ruang buat top bar */
+    padding-bottom: 1.25rem;
+    border-radius: 1.25rem 1.25rem 1.25rem 0;
+  }
+
+  .sidebar-header {
+    padding-inline: 1.1rem;
+  }
+
+  .sidebar-search {
+    margin-inline: 1.1rem;
+  }
+
+  .sidebar-destination-list {
+    padding-inline: 1.1rem;
+  }
+
+  /* kartu destinasi di sidebar dipadatkan */
+  .sidebar-destination-card {
+    padding: 0.6rem 0.75rem;
+    gap: 0.45rem;
+  }
+
+  .sidebar-destination-title {
+    font-size: 0.9rem;
+  }
+
+  .sidebar-destination-meta {
+    font-size: 0.78rem;
+  }
+
+
+  /* PANEL DETAIL DESTINASI (#infoSidebar)
+     ▸ pop-nya dikecilin & lebih padat, tetap enak dibaca
+  */
+  #infoSidebar {
+    bottom: 5rem;
+    width: min(360px, calc(100% - 1.75rem));
+    max-width: calc(100% - 1.75rem);
+    max-height: 70vh;              /* muat lebih banyak konten */
+    border-radius: 1.25rem;
+  }
+
+  #infoSidebar .info-sidebar-hero {
+    height: 9.5rem;                /* header foto lebih pendek */
+  }
+
+  #infoSidebar .info-sidebar-body {
+    padding-top: 10.25rem;         /* disesuaikan sama tinggi hero di atas */
+    padding-inline: 1.1rem;
+  }
+
+  #infoSidebar .info-sidebar-body h3 {
+    font-size: 1.05rem;
+  }
+
+  #infoSidebar .info-sidebar-body p,
+  #infoSidebar .info-sidebar-body li,
+  #infoSidebar .info-sidebar-body span {
+    font-size: 0.86rem;
+    line-height: 1.45;
+  }
+
+
+  /* KARTU RINGKASAN RUTE (#routeInfo)
+     ▸ kecil, rapih, tetap kebaca
+  */
+  #routeInfo {
+    bottom: 4.5rem;
+    width: min(360px, calc(100% - 1.75rem));
+    max-width: calc(100% - 1.75rem);
+    padding: 0.7rem 0.85rem;
+    border-radius: 1.25rem;
+  }
+
+  #routeInfo .route-info-title {
+    font-size: 0.98rem;
+  }
+
+  #routeInfo .route-info-meta {
+    font-size: 0.8rem;
+  }
+
+  #routeInfo .route-info-extra {
+    font-size: 0.78rem;
+  }
+}
+
+    /* =========================================================
+       THEME OVERRIDE: TOMBOL GRADIENT JTM
+       Mengubah semua tombol gradasi merah-biru menjadi
+       gradasi JTM AI (gelap) saat Dark Mode aktif.
+       ========================================================= */
+    
+    html.dark #btn-mulai-perjalanan,
+    html.dark #scroll-down-btn,
+    html.dark #rpGo,
+    html.dark #infoSidebarRouteBtn,
+    html.dark .jtm-event-cta,
+    html.dark #rp-mode-slider,
+    html.dark #category-slider,
+    html.dark .category-btn::before,
+    html.dark .arahkan-btn-style::before,
+    html.dark .route-info-start-btn,
+    html.dark .route-info-stop-btn,
+    html.dark #adminPanelBtn,
+    html.dark #adminAddBtn,
+    html.dark #admSubmit {
+      /* Menggunakan variabel --jtm-ai-grad yang sudah didefinisikan di :root .dark */
+      /* Gradasi: Merah -> Hitam/Gelap -> Biru */
+      background: var(--jtm-ai-grad) !important;
+      border-color: transparent !important;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4) !important; /* Shadow lebih dramatis di dark mode */
+    }
+
+    /* Khusus hover effect untuk tombol-tombol tersebut di dark mode */
+    html.dark #btn-mulai-perjalanan:hover,
+    html.dark #scroll-down-btn:hover,
+    html.dark #rpGo:hover,
+    html.dark #infoSidebarRouteBtn:hover,
+    html.dark .jtm-event-cta:hover,
+    html.dark .route-info-start-btn:hover {
+      filter: brightness(1.2); /* Efek menyala saat di-hover */
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.4) !important; /* Glow merah halus */
+    }
+
+    /* --- PATCH FIX: MOBILE RESPONSIVENESS & Z-INDEX --- */
+    @media (max-width: 640px) {
+      /* Memaksa Info Sidebar menjadi Bottom Sheet yang rapi di HP */
+      #infoSidebar {
+        width: 100vw !important;
+        max-width: 100% !important;
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+        border-radius: 24px 24px 0 0 !important;
+        margin: 0 !important;
+        /* Pastikan z-index lebih tinggi dari elemen map lainnya */
+        z-index: 9999 !important; 
+      }
+
+      /* Agar tombol aksi (Rute/Fokus/Favorit) tidak berantakan di layar kecil */
+      #infoSidebarActions .flex-wrap {
+        flex-wrap: nowrap !important;
+      }
+      #infoSidebarActions button {
+        min-width: 0 !important;
+        flex: 1 !important;
+        padding-left: 0.5rem;
+        padding-right: 0.5rem;
+        font-size: 0.75rem;
+      }
+
+      /* Memastikan tombol 'Destinasi' (Toggle) selalu bisa diklik dan di atas map */
+      .mobile-sidebar-toggle {
+        z-index: 2000 !important; 
+        pointer-events: auto !important;
+      }
+      
+      /* Geser kontrol peta (Zoom/Layer) ke atas sedikit agar tidak tertutup sheet */
+      #map-controls-wrapper {
+        bottom: 30% !important; 
+      }
+    }
+
+    /* --- FIX GHOST CONTAINER --- */
+    /* Saat panel chat transparan (tertutup), paksa hilang dari interaksi mouse */
+    #jtmAiPanel.opacity-0 {
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+    /* FIX WADAH KATEGORI MOBILE AGAR BISA DIGESER */
+    @media (max-width: 640px) {
+      /* 1. Atur Layout Map agar Fullscreen */
+      #layout {
+        padding: 0 !important;
+        margin-top: 0 !important;
+      }
+      
+      /* 2. Posisikan Wadah Kategori */
+      .jtm-dashboard-inner > main > div.absolute.top-20 {
+        top: 85px !important;  /* Jarak dari atas */
+        left: 0 !important;
+        right: 0 !important;
+        width: 100% !important;
+        padding-left: 16px !important;
+        
+        /* Aktifkan Scroll Samping */
+        overflow-x: auto !important;
+        display: flex !important;
+        white-space: nowrap !important;
+        
+        /* Hilangkan Scrollbar */
+        scrollbar-width: none; 
+        -ms-overflow-style: none;
+      }
+      .jtm-dashboard-inner > main > div.absolute.top-20::-webkit-scrollbar {
+        display: none;
+      }
+
+      /* 3. Atur Container Tombol */
+      #categoryGridContainer {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important; /* Jangan turun ke bawah */
+        gap: 8px !important;
+        width: max-content !important;
+      }
+      
+      /* Geser kontrol peta biar gak ketutupan */
+      #map-controls-wrapper {
+        top: 140px !important;
+      }
+    }
+    /* ============================================================
+       FIX INFO SIDEBAR AS BOTTOM SHEET (MOBILE)
+       ============================================================ */
+    @media (max-width: 640px) {
+      #infoSidebar {
+        position: fixed !important;
+        inset: auto 0 0 0 !important; /* Bottom aligned, full width */
+        width: 100% !important;
+        max-width: 420px !important; /* Prevent too wide on tablets/large phones */
+        height: 55vh !important;
+        max-height: 55dvh !important;
+        margin-inline: auto !important; /* Center horizontally if max-width applies */
+        border-radius: 24px 24px 0 0 !important;
+        
+        /* Default State: Hidden below screen */
+        transform: translateY(110%) !important; 
+        transition: transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) !important;
+        z-index: 8000 !important;
+        
+        top: auto !important; /* Override desktop top */
+        left: 0 !important;
+        right: 0 !important;
+        bottom: 0 !important;
+      }
+
+      #infoSidebar.open {
+        /* Active State: Slide up */
+        transform: translateY(0) !important;
+      }
+      
+      /* Ensure map controls are visible above the sheet */
+      #map-controls-wrapper {
+        z-index: 8001 !important;
+      }
+    }

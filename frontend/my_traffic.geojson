@@ -1,0 +1,52 @@
+
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "owner": "JTM",
+        "speed_kmh": 65
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [106.8272, -6.1754],
+          [106.8282, -6.1764],
+          [106.8292, -6.1774],
+          [106.8302, -6.1784]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "owner": "JTM",
+        "speed_kmh": 30
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [106.8300, -6.1800],
+          [106.8310, -6.1810],
+          [106.8320, -6.1820]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "owner": "JTM",
+        "speed_kmh": 10
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [
+          [106.8200, -6.1900],
+          [106.8210, -6.1910],
+          [106.8220, -6.1920]
+        ]
+      }
+    }
+  ]
+}
